@@ -1854,6 +1854,158 @@ async function getPasswordResets() {
 
 // HANDLER PRINCIPAL
 // ────────────────────────────────────────────────────────────────
+
+/* ══════════════════════════════════════════════════════════════════════
+   v3.0 — ACHATS MANUELS : le propriétaire enregistre un paiement reçu
+   hors plateforme (Wave / Mynita / Amanata / espèces) et active Premium
+   immédiatement. Écrit un document dans la collection `purchases`
+   (historique financier) et reproduit EXACTEMENT l'activation d'un
+   abonnement approuvé (mêmes champs, même notification, même push).
+   ══════════════════════════════════════════════════════════════════════ */
+
+const PAYMENT_METHOD_LABELS = {
+  mynita: 'Mynita',
+  wave: 'Wave',
+  amanata: 'Amanata',
+  cash: 'Espèces',
+  other: 'Autre'
+};
+
+async function resolveUserByEmailOrUid({ uid, email }) {
+  const { db } = getAdminServices();
+  if (uid) {
+    const snap = await db.collection('users').doc(uid).get();
+    if (!snap.exists) throw { status: 404, message: 'Utilisateur introuvable (uid).' };
+    return { docRef: snap.ref, data: snap.data() };
+  }
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    throw { status: 400, message: 'Email invalide — fournis l\'email ou l\'uid de l\'élève.' };
+  }
+  const q = await db.collection('users').where('email', '==', cleanEmail).limit(1).get();
+  if (q.empty) throw { status: 404, message: 'Aucun compte ARVEXA avec cet email : ' + cleanEmail };
+  const d = q.docs[0];
+  return { docRef: d.ref, data: d.data() };
+}
+
+async function createManualPurchase(body, adminCtx) {
+  const { db, FieldValue } = getAdminServices();
+  const { plan = 'monthly', method = 'other', amount = 0, reference = '', note = '' } = body;
+
+  const { docRef, data } = await resolveUserByEmailOrUid(body);
+  const uid = docRef.id;
+
+  const cleanPlan = plan === 'annual' ? 'annual' : 'monthly';
+  const cleanAmount = Math.max(0, Math.round(Number(amount) || 0));
+  const methodLabel = PAYMENT_METHOD_LABELS[method] || PAYMENT_METHOD_LABELS.other;
+
+  const now = new Date();
+  const endDate = new Date(now);
+  if (cleanPlan === 'annual') endDate.setFullYear(endDate.getFullYear() + 1);
+  else endDate.setMonth(endDate.getMonth() + 1);
+
+  await docRef.update({
+    premium: true,
+    isUnlocked: true,
+    hasDeposited: true,
+    subscriptionStatus: 'active',
+    subscriptionPlan: cleanPlan,
+    subscriptionPrice: cleanAmount,
+    subscriptionPaymentMethod: methodLabel,
+    subscriptionStartDate: FieldValue.serverTimestamp(),
+    subscriptionActivatedAt: FieldValue.serverTimestamp(),
+    subscriptionEndDate: endDate,
+    subscriptionActivatedBy: adminCtx?.email || 'admin',
+    updatedAt: FieldValue.serverTimestamp()
+  });
+
+  await db.collection('purchases').add({
+    uid,
+    email: data.email || '',
+    fullName: [data.firstName, data.lastName].filter(Boolean).join(' ') || data.email || uid,
+    plan: cleanPlan,
+    planLabel: cleanPlan === 'annual' ? 'Annuel' : 'Mensuel',
+    method,
+    methodLabel,
+    amount: cleanAmount,
+    reference: String(reference || '').trim(),
+    note: String(note || '').trim(),
+    source: 'manual',
+    activatedBy: adminCtx?.email || 'admin',
+    createdAt: FieldValue.serverTimestamp()
+  });
+
+  const notifTitle = '🎉 Premium activé !';
+  const notifBody = `Ton abonnement ${cleanPlan === 'annual' ? 'annuel' : 'mensuel'} est actif — paiement ${methodLabel} confirmé par l'équipe.`;
+
+  try {
+    await db.collection('users').doc(uid).collection('notifications').add({
+      title: notifTitle,
+      body: notifBody,
+      type: 'success',
+      read: false,
+      createdAt: FieldValue.serverTimestamp()
+    });
+  } catch (e) { /* best-effort */ }
+
+  let pushSent = 0;
+  let pushFailed = 0;
+  const tokens = getPrimaryUserTokens(data);
+  if (tokens.length > 0) {
+    try {
+      const pushResult = await sendPushToUsers(tokens, { title: notifTitle, body: notifBody, type: 'success' });
+      pushSent = pushResult.successCount;
+      pushFailed = pushResult.failureCount;
+      if (pushResult.invalidTokens.length > 0) {
+        const invalidSet = new Set(pushResult.invalidTokens);
+        const remaining = tokens.filter((t) => !invalidSet.has(t));
+        await docRef.update({
+          fcmTokens: remaining.length > 0 ? remaining : FieldValue.delete(),
+          fcmToken: remaining[0] || FieldValue.delete()
+        });
+      }
+    } catch (e) { console.error('Push manuel:', e.message); }
+  }
+
+  try {
+    await logAction({
+      action: 'manual_purchase',
+      target: uid,
+      details: { plan: cleanPlan, method, amount: cleanAmount, email: data.email || '' },
+      adminEmail: adminCtx?.email,
+      adminUid: adminCtx?.uid
+    });
+  } catch (e) { /* best-effort */ }
+
+  return { ok: true, uid, email: data.email || '', plan: cleanPlan, amount: cleanAmount, endDate: endDate.toISOString(), pushSent, pushFailed };
+}
+
+async function getPurchases({ limit: lim = 120 } = {}) {
+  const { db } = getAdminServices();
+  const cap = Math.max(1, Math.min(Number(lim) || 120, 300));
+  const snap = await db.collection('purchases').orderBy('createdAt', 'desc').limit(cap).get();
+  const purchases = snap.docs.map((d) => {
+    const v = d.data() || {};
+    return {
+      id: d.id,
+      ...v,
+      amount: Number(v.amount) || 0,
+      createdAt: toISO(v.createdAt)
+    };
+  });
+  return { purchases, total: purchases.length };
+}
+
+async function deletePurchase({ id }, adminCtx) {
+  const { db, FieldValue } = getAdminServices();
+  if (!id) throw { status: 400, message: 'Identifiant de l\'achat manquant.' };
+  await db.collection('purchases').doc(String(id)).delete();
+  try {
+    await logAction({ action: 'purchase_deleted', target: String(id), adminEmail: adminCtx?.email, adminUid: adminCtx?.uid });
+  } catch (e) { /* best-effort */ }
+  return { ok: true };
+}
+
 module.exports = async function handler(request, response) {
   applyCors(request, response);
 
@@ -1951,6 +2103,10 @@ module.exports = async function handler(request, response) {
       case 'getPasswordResets': return response.status(200).json(await getPasswordResets());
 
       case 'toggleMaintenance': return response.status(200).json(await toggleMaintenance(body, adminContext));
+
+      case 'createManualPurchase': return response.status(200).json(await createManualPurchase(body, adminContext));
+      case 'getPurchases': return response.status(200).json(await getPurchases(body));
+      case 'deletePurchase': return response.status(200).json(await deletePurchase(body, adminContext));
 
       default:
         return jsonError(response, 400, `Action inconnue : "${action}"`);
