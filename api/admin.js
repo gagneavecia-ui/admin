@@ -166,6 +166,32 @@ function isOwnerAdmin(u) {
   return ADMIN_EMAILS.some((e) => e.toLowerCase() === email);
 }
 
+/* ✅ v9.3 — DEMANDE EN ATTENTE (toutes formes) :
+   · ancienne voie : subscriptionStatus === 'pending' (webhook SasPay) ;
+   · voie manuelle (WhatsApp) : manualPaymentRequest.status === 'pending'
+     — c'est elle que le site écrit quand l'élève appuie sur « Manuel ».
+   La console doit voir LES DEUX, sinon les demandes manuelles disparaissent. */
+function hasPendingRequest(u) {
+  if (!u) return false;
+  if (u.subscriptionStatus === 'pending') return true;
+  const m = u.manualPaymentRequest;
+  return !!(m && (m.status === 'pending' || !m.status));
+}
+/* Formule effective : la demande manuelle fait foi tant que le serveur
+   n'a pas encore écrit les champs officiels (verrouillés côté client). */
+function effectivePlan(u) {
+  if (!u) return null;
+  const m = u.manualPaymentRequest;
+  if (m && (m.plan === 'annual' || m.plan === 'monthly') && hasPendingRequest(u)) return m.plan;
+  return u.subscriptionPlan || (m && m.plan) || null;
+}
+function effectivePrice(u) {
+  if (!u) return null;
+  const m = u.manualPaymentRequest;
+  if (m && m.price && hasPendingRequest(u)) return Number(m.price) || 0;
+  return u.subscriptionPrice || (m && m.price) || null;
+}
+
 function toISO(v) {
   if (!v) return null;
   if (typeof v.toDate === 'function') return v.toDate().toISOString();
@@ -206,6 +232,23 @@ function serializeUser(doc) {
     subscriptionEndDate: toISO(data.subscriptionEndDate),
     subscriptionActivatedAt: toISO(data.subscriptionActivatedAt),
     subscriptionRejectedAt: toISO(data.subscriptionRejectedAt),
+    /* ✅ v9.3 — DEMANDE MANUELLE (WhatsApp) : le site écrit la demande
+       de l'élève dans `manualPaymentRequest` (champ libre, non verrouillé
+       par les règles) — PAS dans subscriptionStatus. Sans ce champ dans
+       la sérialisation, la console ne voyait JAMAIS les demandes
+       manuelles (le filtre « en attente » cherchait subscriptionStatus). */
+    manualPaymentRequest: data.manualPaymentRequest ? {
+      plan: data.manualPaymentRequest.plan || null,
+      planLabel: data.manualPaymentRequest.planLabel || null,
+      price: Number(data.manualPaymentRequest.price) || 0,
+      originalPrice: Number(data.manualPaymentRequest.originalPrice) || 0,
+      requestId: data.manualPaymentRequest.requestId || null,
+      fullName: data.manualPaymentRequest.fullName || null,
+      whatsapp: data.manualPaymentRequest.whatsapp || null,
+      paymentMethod: data.manualPaymentRequest.paymentMethod || null,
+      status: data.manualPaymentRequest.status || 'pending',
+      updatedAt: toISO(data.manualPaymentRequest.updatedAt)
+    } : null,
     createdAt: toISO(data.createdAt),
     updatedAt: toISO(data.updatedAt),
     lastLogin: toISO(data.lastLogin),
@@ -415,7 +458,9 @@ async function getDashboard() {
   const totalUsers = users.length;
   // ⚡ Premium « fixe » du propriétaire exclu (comptage = élèves payants réels)
   const premiumUsers = users.filter((u) => isPremiumActive(u)).length;
-  const pendingRequests = users.filter((u) => u.subscriptionStatus === 'pending');
+  /* ✅ v9.3 — demandes en attente = webhook SasPay + DEMANDES MANUELLES
+     (WhatsApp) — la voie manuelle était invisible avant v9.3. */
+  const pendingRequests = users.filter((u) => hasPendingRequest(u));
   const pendingSubscriptions = pendingRequests.length;
   const blockedUsers = users.filter((u) => u.accountStatus === 'blocked').length;
 
@@ -441,7 +486,15 @@ async function getDashboard() {
   for (const chunk of chunks) {
     await Promise.all(chunk.map(async (u) => {
       try {
-        const dailySnap = await db.collection('users').doc(u.uid).collection('analytics_daily').get();
+        /* ✅ v9.3 — GESTION DU QUOTA FIREBASE : la boucle lisaient AVANT
+           TOUT L'HISTORIQUE analytics_daily de chaque élève (365+ docs/an
+           × N élèves = plusieurs milliers de lectures à CHAQUE ouverture
+           du tableau de bord). Fenêtre de 30 jours : couvre l'activité
+           du jour + 7 jours + détection d'historique, pour ~1/10 du coût. */
+        const d30Iso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        const dailySnap = await db.collection('users').doc(u.uid).collection('analytics_daily')
+          .where('date', '>=', d30Iso)
+          .get();
         let seenToday = false;
         let seen7d = false;
         let hasHistory = false;
@@ -480,12 +533,24 @@ async function getDashboard() {
   const topSubjectEntry = Object.entries(subjectCount7d).sort((a, b) => b[1] - a[1])[0];
   const topSubject = topSubjectEntry ? topSubjectEntry[0].replace(/^subject_/, '') : null;
 
+  /* ✅ v9.3 — badge Ambassadeurs : compte les candidatures en attente
+     (une seule requête indexée, quelques lectures au plus). */
+  let ambPendingCount = 0;
+  try {
+    const ambPendingSnap = await db.collection('ambassadorApplications')
+      .where('status', '==', 'pending')
+      .limit(10)
+      .get();
+    ambPendingCount = ambPendingSnap.size;
+  } catch (e) { /* best-effort — collection peut être vide */ }
+
   return {
     stats: {
       totalUsers, premiumUsers, pendingSubscriptions, blockedUsers, newThisWeek,
       activeToday, active7d, inactive7d, minutes7d, topSubject
     },
-    pendingRequests: pendingRequests.slice(0, 10)
+    pendingRequests: pendingRequests.slice(0, 10),
+    ambPendingCount
   };
 }
 
@@ -573,10 +638,12 @@ async function getAnalytics({ startTs, endTs, filter = 'all', includeAdmin = fal
     const results = await Promise.all(
       chunk.map(async (userDoc) => {
         try {
-          const dailySnap = await db
-            .collection('users').doc(userDoc.id)
-            .collection('analytics_daily')
-            .get();
+          /* ✅ v9.3 — GESTION DU QUOTA : lecture fenêtrée sur la période
+             demandée (au lieu de TOUT l'historique de chaque élève). Pour
+             « Tout le temps » on garde la lecture complète (choix explicite). */
+          let dailyQ = db.collection('users').doc(userDoc.id).collection('analytics_daily');
+          if (startDate > '1971-01-01') dailyQ = dailyQ.where('date', '>=', startDate).where('date', '<=', endDate);
+          const dailySnap = await dailyQ.get();
 
           const dailyDocs = dailySnap.docs
             .map((d) => d.data())
@@ -590,10 +657,14 @@ async function getAnalytics({ startTs, endTs, filter = 'all', includeAdmin = fal
           // docId = date UTC « YYYY-MM-DD » → filtre par période
           let activityDocs = [];
           try {
-            const actSnap = await db
-              .collection('users').doc(userDoc.id)
-              .collection('dailyActivity')
-              .get();
+            /* ✅ v9.3 — QUOTA : ids de docs = dates (ordre lexicographique
+               = chronologique) → on ne lit que les 90 jours les plus
+               récents, puis filtre sur la période côté serveur. */
+            let actQ = db.collection('users').doc(userDoc.id).collection('dailyActivity');
+            actQ = startDate > '1971-01-01'
+              ? actQ.orderBy('__name__', 'desc').limit(90)
+              : actQ;
+            const actSnap = await actQ.get();
             activityDocs = actSnap.docs
               .map((d) => ({ date: d.id, ...d.data() }))
               .filter((a) => a.date >= startDate && a.date <= endDate);
@@ -1091,7 +1162,16 @@ async function getRetention() {
       let device = null;
 
       try {
-        const aSnap = await db.collection('users').doc(userDoc.id).collection('analytics_daily').get();
+        /* ✅ v9.3 — QUOTA : 90 jours les plus récents seulement
+           (analytics_daily a un champ `date`; dailyActivity a des ids
+           = dates, l'ordre __name__ desc = les plus récentes d'abord).
+           Assez pour les statuts actif1/7/30/à risque, et pour la
+           lecture des totaux récents ; les comptes « perdus » restent
+           détectés via le doc le plus récent. */
+        const aSnap = await db.collection('users').doc(userDoc.id).collection('analytics_daily')
+          .orderBy('date', 'desc')
+          .limit(90)
+          .get();
         aSnap.docs.forEach((d) => {
           const f = d.data();
           if (!lastDate || d.id > lastDate) lastDate = d.id;
@@ -1109,7 +1189,11 @@ async function getRetention() {
       } catch (e) { /* best-effort */ }
 
       try {
-        const dSnap = await db.collection('users').doc(userDoc.id).collection('dailyActivity').get();
+        /* ✅ v9.3 — QUOTA : ids = dates → 90 docs les plus récents. */
+        const dSnap = await db.collection('users').doc(userDoc.id).collection('dailyActivity')
+          .orderBy('__name__', 'desc')
+          .limit(90)
+          .get();
         dSnap.docs.forEach((d) => {
           const f = d.data();
           if (!lastDate || d.id > lastDate) lastDate = d.id;
@@ -1311,7 +1395,17 @@ async function approveSubscription({ uid }, adminCtx) {
   if (!userSnap.exists) throw { status: 404, message: 'Utilisateur introuvable.' };
 
   const data = userSnap.data();
-  const plan = data.subscriptionPlan || 'monthly';
+  /* ✅ v9.3 — FORMULE DE LA DEMANDE : pour une demande manuelle (WhatsApp),
+     le plan vit dans manualPaymentRequest.plan — subscriptionPlan est un
+     champ verrouillé par les règles que le client ne peut pas écrire.
+     Avant : toute demande manuelle était activée en MENSUEL, même quand
+     l'élève avait payé l'ANNUEL. */
+  const manual = data.manualPaymentRequest || null;
+  const plan = (manual && (manual.plan === 'annual' || manual.plan === 'monthly'))
+    ? manual.plan
+    : (data.subscriptionPlan === 'annual' ? 'annual' : 'monthly');
+  const price = manual && manual.price ? Number(manual.price) : (Number(data.subscriptionPrice) || (plan === 'annual' ? 18000 : 3000));
+  const method = (manual && manual.paymentMethod) || data.subscriptionPaymentMethod || 'manuel';
 
   const now = new Date();
   const endDate = new Date(now);
@@ -1323,12 +1417,44 @@ async function approveSubscription({ uid }, adminCtx) {
     isUnlocked: true,
     hasDeposited: true,
     subscriptionStatus: 'active',
+    subscriptionPlan: plan,
+    subscriptionPrice: price,
+    subscriptionPaymentMethod: method,
     subscriptionStartDate: FieldValue.serverTimestamp(),
     subscriptionActivatedAt: FieldValue.serverTimestamp(),
     subscriptionEndDate: endDate,
     subscriptionActivatedBy: adminCtx?.email || 'admin',
+    /* ✅ v9.3 — la demande manuelle passe à « approved » : sans ça, l'élève
+       restait collé à l'écran « en attente » (le site lit ce champ) et la
+       demande restait éternellement dans la file de la console. */
+    ...(manual ? {
+      'manualPaymentRequest.status': 'approved',
+      'manualPaymentRequest.approvedAt': new Date().toISOString(),
+      'manualPaymentRequest.approvedBy': adminCtx?.email || 'admin'
+    } : {}),
     updatedAt: FieldValue.serverTimestamp()
   });
+
+  /* ✅ v9.3 — TRAÇABILITÉ FINANCIÈRE : chaque activation manuelle est
+     archivée dans `purchases` (le tableau des finances suit le revenu
+     réel, plus besoin de saisir l'achat à la main). */
+  try {
+    await db.collection('purchases').add({
+      uid,
+      email: data.email || '',
+      fullName: [data.firstName, data.lastName].filter(Boolean).join(' ') || data.email || uid,
+      plan,
+      planLabel: plan === 'annual' ? 'Annuel' : 'Mensuel',
+      method,
+      methodLabel: PAYMENT_METHOD_LABELS[method] || method,
+      amount: price,
+      reference: (manual && manual.requestId) || '',
+      note: manual ? 'Demande manuelle (WhatsApp) validée' : 'Activation manuelle (console)',
+      source: manual ? 'request' : 'admin',
+      activatedBy: adminCtx?.email || 'admin',
+      createdAt: FieldValue.serverTimestamp()
+    });
+  } catch (e) { /* best-effort — ne bloque jamais l'activation */ }
 
   const notifTitle = '🎉 Premium activé !';
   const notifBody = `Ton abonnement ${plan === 'annual' ? 'annuel' : 'mensuel'} a été activé.`;
@@ -1390,6 +1516,15 @@ async function rejectSubscription({ uid }, adminCtx) {
     subscriptionStatus: 'rejected',
     subscriptionRejectedAt: FieldValue.serverTimestamp(),
     subscriptionRejectedBy: adminCtx?.email || 'admin',
+    /* ✅ v9.3 — CRITIQUE : la demande manuelle doit passer à « rejected ».
+       Sans ça, le site (qui lit manualPaymentRequest.status) affichait
+       « en attente » POUR TOUJOURS après un refus — l'élève était coincé
+       sur l'écran d'attente, sans pouvoir re-demander. */
+    ...(data.manualPaymentRequest ? {
+      'manualPaymentRequest.status': 'rejected',
+      'manualPaymentRequest.rejectedAt': new Date().toISOString(),
+      'manualPaymentRequest.rejectedBy': adminCtx?.email || 'admin'
+    } : {}),
     updatedAt: FieldValue.serverTimestamp()
   });
 
@@ -2006,6 +2141,194 @@ async function deletePurchase({ id }, adminCtx) {
   return { ok: true };
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   ✅ v9.3 — AMBASSADEURS : la console admin valide (ou refuse) les
+   candidatures déposées sur ambassadeur.html et pilote les ambassadeurs
+   actifs. Tout est contrôlé d'ici — sans toucher à Firebase console.
+   · candidatures : collection `ambassadorApplications` (status pending)
+   · ambassadeurs validés : collection `ambassadors` (status active,
+     code personnel, stats clics, gains)
+   ═══════════════════════════════════════════════════════════════════ */
+function genAmbassadorCode(fullName) {
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let rnd = '';
+  for (let i = 0; i < 5; i++) rnd += letters[Math.floor(Math.random() * letters.length)];
+  const base = String(fullName || 'ARV').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 4) || 'ARV';
+  return `${base}-${rnd}`;
+}
+
+async function getAmbassadorApplications() {
+  const { db } = getAdminServices();
+  const [appsSnap, ambSnap] = await Promise.all([
+    db.collection('ambassadorApplications').orderBy('submittedAt', 'desc').limit(200).get().catch(() => null),
+    db.collection('ambassadors').limit(300).get().catch(() => null)
+  ]);
+  const applications = (appsSnap ? appsSnap.docs : []).map((d) => {
+    const v = d.data() || {};
+    return {
+      uid: d.id,
+      fullName: v.fullName || null,
+      email: v.email || null,
+      phone: v.phone || null,
+      countryFr: v.countryFr || v.countryIso || null,
+      establishment: v.establishment || null,
+      promoName: v.promoName || null,
+      promoSize: Number(v.promoSize) || 0,
+      inviteCount: Number(v.inviteCount) || 0,
+      motivation: v.motivation || null,
+      status: v.status || 'pending',
+      submittedAt: toISO(v.submittedAt),
+      processedAt: toISO(v.processedAt),
+      processedBy: v.processedBy || null
+    };
+  });
+  const ambassadors = (ambSnap ? ambSnap.docs : []).map((d) => {
+    const v = d.data() || {};
+    const stats = v.stats || {};
+    return {
+      uid: d.id,
+      fullName: v.fullName || null,
+      email: v.email || null,
+      code: v.code || null,
+      status: v.status || 'active',
+      clicks: Number(stats.clicks) || 0,
+      earnings: Number(v.earnings) || 0,
+      totalEarned: Number(v.totalEarned) || Number(v.earnings) || 0,
+      createdAt: toISO(v.createdAt)
+    };
+  });
+  return { applications, ambassadors };
+}
+
+async function approveAmbassador({ uid }, adminCtx) {
+  const { db, FieldValue } = getAdminServices();
+  if (!uid) throw { status: 400, message: 'Candidature manquante.' };
+  const appRef = db.collection('ambassadorApplications').doc(String(uid));
+  const appSnap = await appRef.get();
+  if (!appSnap.exists) throw { status: 404, message: 'Candidature introuvable.' };
+  const app = appSnap.data() || {};
+
+  /* nom du candidat : embarqué dans la candidature (v9.3), sinon repli
+     sur une lecture users/{uid} — les ambassadeurs sont peu nombreux. */
+  let fullName = app.fullName || null;
+  let email = app.email || null;
+  if (!fullName || !email) {
+    try {
+      const uSnap = await db.collection('users').doc(String(uid)).get();
+      if (uSnap.exists) {
+        const u = uSnap.data() || {};
+        if (!fullName) fullName = u.fullName || [u.firstName, u.lastName].filter(Boolean).join(' ') || null;
+        if (!email) email = u.email || null;
+      }
+    } catch (e) { /* best-effort */ }
+  }
+
+  /* code personnel unique (le site construit le lien ?ref=CODE dessus) */
+  const ambRef = db.collection('ambassadors').doc(String(uid));
+  const existing = await ambRef.get().catch(() => null);
+  let code = existing && existing.exists ? (existing.data() || {}).code : null;
+  if (!code) {
+    for (let i = 0; i < 5 && !code; i++) {
+      const candidate = genAmbassadorCode(fullName);
+      const clash = await db.collection('ambassadors').where('code', '==', candidate).limit(1).get();
+      if (clash.empty) code = candidate;
+    }
+    if (!code) code = genAmbassadorCode(fullName) + '-' + Date.now().toString(36).toUpperCase();
+  }
+
+  await ambRef.set({
+    uid: String(uid),
+    fullName: fullName || 'Ambassadeur ARVEXA',
+    email: email || null,
+    code,
+    status: 'active',
+    approvedBy: adminCtx?.email || 'admin',
+    approvedAt: FieldValue.serverTimestamp(),
+    createdAt: (existing && existing.exists && existing.data().createdAt) || FieldValue.serverTimestamp(),
+    stats: (existing && existing.exists && existing.data().stats) || { clicks: 0 },
+    earnings: (existing && existing.exists && Number(existing.data().earnings)) || 0,
+    totalEarned: (existing && existing.exists && Number(existing.data().totalEarned)) || 0,
+    ...(app.promoName ? { promoName: app.promoName } : {}),
+    ...(app.establishment ? { establishment: app.establishment } : {})
+  }, { merge: true });
+
+  await appRef.update({
+    status: 'approved',
+    processedAt: FieldValue.serverTimestamp(),
+    processedBy: adminCtx?.email || 'admin'
+  }).catch(() => {});
+
+  try {
+    await db.collection('users').doc(String(uid)).collection('notifications').add({
+      title: '👑 Bienvenue, Ambassadeur !',
+      body: `Ta candidature a été acceptée. Ton code personnel : ${code}. Ouvre la page Ambassadeur pour le découvrir et suivre tes gains.`,
+      type: 'success',
+      read: false,
+      createdAt: FieldValue.serverTimestamp()
+    });
+  } catch (e) { /* best-effort */ }
+
+  try {
+    const tokens = getPrimaryUserTokens(appSnap.exists ? (await db.collection('users').doc(String(uid)).get()).data() : {});
+    if (tokens.length > 0) {
+      await sendPushToUsers(tokens, {
+        title: '👑 Bienvenue, Ambassadeur !',
+        body: `Ta candidature a été acceptée — ton code : ${code}`,
+        type: 'success'
+      }).catch(() => {});
+    }
+  } catch (e) { /* best-effort */ }
+
+  try {
+    await logAction({ action: 'ambassador_approved', target: String(uid), details: { code, email }, adminEmail: adminCtx?.email, adminUid: adminCtx?.uid });
+  } catch (e) { /* best-effort */ }
+
+  return { ok: true, code };
+}
+
+async function rejectAmbassador({ uid }, adminCtx) {
+  const { db, FieldValue } = getAdminServices();
+  if (!uid) throw { status: 400, message: 'Candidature manquante.' };
+  const appRef = db.collection('ambassadorApplications').doc(String(uid));
+  const appSnap = await appRef.get();
+  if (!appSnap.exists) throw { status: 404, message: 'Candidature introuvable.' };
+
+  await appRef.update({
+    status: 'rejected',
+    processedAt: FieldValue.serverTimestamp(),
+    processedBy: adminCtx?.email || 'admin'
+  }).catch(() => {});
+
+  try {
+    await db.collection('users').doc(String(uid)).collection('notifications').add({
+      title: 'Candidature ambassadeur',
+      body: "Ta candidature n'a pas été retenue pour le moment. Tu pourras la retenter plus tard.",
+      type: 'warning',
+      read: false,
+      createdAt: FieldValue.serverTimestamp()
+    });
+  } catch (e) { /* best-effort */ }
+
+  try {
+    await logAction({ action: 'ambassador_rejected', target: String(uid), adminEmail: adminCtx?.email, adminUid: adminCtx?.uid });
+  } catch (e) { /* best-effort */ }
+  return { ok: true };
+}
+
+async function revokeAmbassador({ uid }, adminCtx) {
+  const { db, FieldValue } = getAdminServices();
+  if (!uid) throw { status: 400, message: 'Ambassadeur manquant.' };
+  await db.collection('ambassadors').doc(String(uid)).set({
+    status: 'revoked',
+    revokedAt: FieldValue.serverTimestamp(),
+    revokedBy: adminCtx?.email || 'admin'
+  }, { merge: true });
+  try {
+    await logAction({ action: 'ambassador_revoked', target: String(uid), adminEmail: adminCtx?.email, adminUid: adminCtx?.uid });
+  } catch (e) { /* best-effort */ }
+  return { ok: true };
+}
+
 module.exports = async function handler(request, response) {
   applyCors(request, response);
 
@@ -2107,6 +2430,12 @@ module.exports = async function handler(request, response) {
       case 'createManualPurchase': return response.status(200).json(await createManualPurchase(body, adminContext));
       case 'getPurchases': return response.status(200).json(await getPurchases(body));
       case 'deletePurchase': return response.status(200).json(await deletePurchase(body, adminContext));
+
+      /* ✅ v9.3 — AMBASSADEURS : validation des candidatures + pilotage */
+      case 'getAmbassadorApplications': return response.status(200).json(await getAmbassadorApplications());
+      case 'approveAmbassador': return response.status(200).json(await approveAmbassador(body, adminContext));
+      case 'rejectAmbassador': return response.status(200).json(await rejectAmbassador(body, adminContext));
+      case 'revokeAmbassador': return response.status(200).json(await revokeAmbassador(body, adminContext));
 
       default:
         return jsonError(response, 400, `Action inconnue : "${action}"`);

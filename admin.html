@@ -16,7 +16,7 @@
   <script src="modals.js" defer></script>
   <style>
     /* ══════════════════════════════════════════════════════════════
-       ARVEXA Console v3.0 — design system IDENTIQUE au site
+       ARVEXA Console v3.1 (✅ v9.3) — design system IDENTIQUE au site
        (arvexa-academy.vercel.app) : mêmes variables, mêmes polices,
        même sidebar, même barre du haut, mêmes cartes. Aucun
        backdrop-filter (anti ghosting Android, règle du site v9.0).
@@ -372,11 +372,9 @@
         <section class="view active" id="view-dashboard"></section>
         <section class="view" id="view-users"></section>
         <section class="view" id="view-subs"></section>
-        <section class="view" id="view-purchases"></section>
-        <section class="view" id="view-premium"></section>
+        <section class="view" id="view-ambassadeurs"></section>
         <section class="view" id="view-finance"></section>
         <section class="view" id="view-analytics"></section>
-        <section class="view" id="view-retention"></section>
         <section class="view" id="view-moderation"></section>
         <section class="view" id="view-notifications"></section>
         <section class="view" id="view-promo"></section>
@@ -393,7 +391,7 @@
 
   <script type="module">
 // ══════════════════════════════════════════════════════════════════
-// ARVEXA Console v3.0 — reconstruite de A à Z, design identique au
+// ARVEXA Console v3.1 — reconstruite de A à Z, design identique au
 // site. Toutes les données passent par /api/admin (Firebase Admin).
 // ══════════════════════════════════════════════════════════════════
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-app.js";
@@ -424,6 +422,7 @@ try { await setPersistence(auth, browserLocalPersistence); } catch (e) {}
 const state = {
   user: null, userData: null,
   users: [], purchases: [], avis: [], logs: [], banned: [], promos: [],
+  ambApplications: [], ambassadors: [],
   notifHistory: [], analytics: null, health: null, retention: null,
   dashboard: null,
   currentView: 'dashboard',
@@ -455,8 +454,31 @@ const fmtMin = (s) => { const m = Math.round(Number(s) / 60); if (!m) return '0 
 const initials = (u) => ((u.firstName || '') + ' ' + (u.lastName || '')).trim() || (u.email || '?').slice(0, 2);
 const fullName = (u) => [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email || 'Utilisateur';
 const planLabel = (p) => p === 'annual' ? 'Annuel' : (p === 'monthly' ? 'Mensuel' : '—');
-const METHOD_LABELS = { mynita: 'Mynita', wave: 'Wave', amanata: 'Amanata', cash: 'Espèces', other: 'Autre' };
-const METHOD_EMOJI = { mynita: '🟠', wave: '🔵', amanata: '🟢', cash: '💵', other: '💳' };
+const METHOD_LABELS = { mynita: 'Mynita', wave: 'Wave', amanata: 'Amanata', cash: 'Espèces', other: 'Autre', manuel: 'Manuel' };
+const METHOD_EMOJI = { mynita: '🟠', wave: '🔵', amanata: '🟢', cash: '💵', other: '💳', manuel: '💬' };
+
+/* ✅ v9.3 — helpers « demande en attente » : la demande manuelle
+   (WhatsApp) fait foi tant que le serveur n'a pas écrit les champs
+   officiels (verrouillés par les règles Firestore). */
+function isPendingUser(u) {
+  if (!u) return false;
+  if (u.subscriptionStatus === 'pending') return true;
+  const m = u.manualPaymentRequest;
+  return !!(m && (m.status === 'pending' || !m.status));
+}
+function uPlan(u) {
+  const m = u && u.manualPaymentRequest;
+  if (m && (m.plan === 'annual' || m.plan === 'monthly') && isPendingUser(u)) return m.plan;
+  return (u && u.subscriptionPlan) || (m && m.plan) || null;
+}
+function uPrice(u) {
+  const m = u && u.manualPaymentRequest;
+  if (m && m.price && isPendingUser(u)) return Number(m.price) || 0;
+  return (u && u.subscriptionPrice) || (m && m.price) || null;
+}
+function uWhatsapp(u) {
+  return (u && (u.whatsapp || u.phone || u.subscriptionWhatsapp || (u.manualPaymentRequest && u.manualPaymentRequest.whatsapp))) || null;
+}
 
 // ── API ──
 async function callApi(action, params = {}) {
@@ -531,26 +553,36 @@ function confirmBox(title, text, okLabel = 'Confirmer', danger = false) {
 }
 
 // ── NAVIGATION ──
+/* ✅ v9.3 — CONSOLE ALLÉGÉE (demande du propriétaire) : on garde ce qui
+   PILOTE le site et ce qui suit les STATISTIQUES, les FINANCES et la
+   PROGRESSION des élèves de A à Z.
+   · « Achats manuels » (formulaire montant+forfait) → SUPPRIMÉ : le
+     principe d'avant est rétabli — la demande de l'élève arrive d'elle-
+     même dans Abonnements (et l'achat est archivé automatiquement à
+     l'activation). L'historique des transactions vit dans Finances.
+   · « Premium » (liste redondante) → SUPPRIMÉ : les filtres Élèves et
+     Abonnements couvrent tout ; le KPI « expirent < 7 j » a déménagé
+     dans Finances.
+   · « Rétention » → fusionnée dans Analytique (une seule page stats).
+   · « Ambassadeurs » → NOUVEAU : accepter/refuser les candidatures. */
 const NAV = [
   { group: 'main', items: [
     { id: 'dashboard', ico: 'fa-gauge-high', label: 'Tableau de bord' },
     { id: 'users', ico: 'fa-users', label: 'Élèves' },
     { id: 'subs', ico: 'fa-crown', label: 'Abonnements', badge: () => state.pendingCount },
-    { id: 'purchases', ico: 'fa-cash-register', label: 'Achats manuels' },
-    { id: 'premium', ico: 'fa-gem', label: 'Premium' },
+    { id: 'ambassadeurs', ico: 'fa-user-astronaut', label: 'Ambassadeurs', badge: () => state.ambPendingCount || 0 },
     { id: 'finance', ico: 'fa-sack-dollar', label: 'Finances' }
   ]},
   { group: 'track', items: [
     { id: 'analytics', ico: 'fa-chart-line', label: 'Analytique' },
-    { id: 'retention', ico: 'fa-hourglass-half', label: 'Rétention' },
-    { id: 'moderation', ico: 'fa-shield-halved', label: 'Modération' }
+    { id: 'logs', ico: 'fa-clipboard-list', label: 'Journal' }
   ]},
   { group: 'tools', items: [
     { id: 'notifications', ico: 'fa-bell', label: 'Notifications' },
     { id: 'promo', ico: 'fa-ticket', label: 'Codes promo' },
+    { id: 'moderation', ico: 'fa-shield-halved', label: 'Modération' },
     { id: 'avis', ico: 'fa-comment-dots', label: 'Avis' },
     { id: 'resets', ico: 'fa-key', label: 'Codes reset' },
-    { id: 'logs', ico: 'fa-clipboard-list', label: 'Journal' },
     { id: 'settings', ico: 'fa-gear', label: 'Réglages' }
   ]}
 ];
@@ -637,11 +669,9 @@ async function loadView(id) {
     case 'dashboard': return loadDashboard();
     case 'users': return loadUsers();
     case 'subs': return loadSubs();
-    case 'purchases': return loadPurchases();
-    case 'premium': return loadPremium();
+    case 'ambassadeurs': return loadAmbassadeurs();
     case 'finance': return loadFinance();
     case 'analytics': return loadAnalytics();
-    case 'retention': return loadRetention();
     case 'moderation': return loadModeration();
     case 'notifications': return loadNotifications();
     case 'promo': return loadPromo();
@@ -673,6 +703,8 @@ async function loadDashboard() {
   state.dashboard = dash; state.health = health;
   const s = dash.stats || {};
   state.pendingCount = s.pendingSubscriptions || 0;
+  /* ✅ v9.3 — badge candidatures ambassadeur (compte par le serveur) */
+  state.ambPendingCount = dash.ambPendingCount || 0;
   buildNav();
   const h = health?.health;
   const healthHtml = !h ? '' : `
@@ -704,7 +736,7 @@ async function loadDashboard() {
             <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border-soft)">
               <div style="flex:1;min-width:0">
                 <div class="u-name">${esc(fullName(u))}</div>
-                <div class="u-mail">${esc(u.email)} · ${esc(planLabel(u.subscriptionPlan))} · ${u.subscriptionPrice ? fmtF(u.subscriptionPrice) : '—'} ${u.subscriptionPaymentMethod ? '· ' + esc(u.subscriptionPaymentMethod) : ''}</div>
+                <div class="u-mail">${esc(u.email)} · ${esc(planLabel(uPlan(u)))} · ${uPrice(u) ? fmtF(uPrice(u)) : '—'} ${u.manualPaymentRequest && u.manualPaymentRequest.paymentMethod ? '· ' + esc(METHOD_LABELS[u.manualPaymentRequest.paymentMethod] || u.manualPaymentRequest.paymentMethod) : (u.subscriptionPaymentMethod ? '· ' + esc(u.subscriptionPaymentMethod) : '')}</div>
               </div>
               <button class="btn btn-sm btn-green" data-approve="${u.uid}"><i class="fas fa-check"></i></button>
               <button class="btn btn-sm btn-red" data-reject="${u.uid}"><i class="fas fa-xmark"></i></button>
@@ -797,7 +829,7 @@ function renderUsers() {
               <div class="u-mail">${esc(u.email)}${u.whatsapp ? ' · ' + esc(u.whatsapp) : ''}</div></td>
           <td>${esc(u.classId || '—')}</td>
           <td>${blocked ? '<span class="badge b-red">bloqué</span>' : '<span class="badge b-green">actif</span>'}</td>
-          <td>${prem ? '<span class="badge b-gold"><i class="fas fa-crown"></i> ' + esc(planLabel(u.subscriptionPlan)) + '</span><div class="u-mail">jusqu\'au ' + fmtDate(u.subscriptionEndDate) + '</div>' : '<span class="badge b-gray">gratuit</span>'}</td>
+          <td>${prem ? '<span class="badge b-gold"><i class="fas fa-crown"></i> ' + esc(planLabel(uPlan(u))) + '</span><div class="u-mail">jusqu\'au ' + fmtDate(u.subscriptionEndDate) + '</div>' : isPendingUser(u) ? '<span class="badge b-red">demande en attente</span>' : '<span class="badge b-gray">gratuit</span>'}</td>
           <td>${fmtDate(u.createdAt)}</td>
           <td class="actions">
             <button class="btn btn-sm btn-ghost" data-detail="${u.uid}" title="Fiche élève"><i class="fas fa-eye"></i></button>
@@ -873,11 +905,14 @@ function renderSubs() {
   const el = $('view-subs');
   const f = state.subFilter;
   let list = state.users;
-  if (f === 'pending') list = list.filter((u) => u.subscriptionStatus === 'pending');
+  /* ✅ v9.3 — « en attente » = webhook SasPay + DEMANDES MANUELLES
+     (WhatsApp) ; le plan/prix affiché vient de la demande manuelle quand
+     c'est elle qui fait foi. */
+  if (f === 'pending') list = list.filter((u) => isPendingUser(u));
   else if (f === 'premium') list = list.filter(isPremiumActive);
   else if (f === 'expired') list = list.filter((u) => { const e = toDate(u.subscriptionEndDate); return (u.premium || u.isUnlocked) && e && e.getTime() <= Date.now(); });
-  else if (f === 'rejected') list = list.filter((u) => u.subscriptionStatus === 'rejected');
-  state.pendingCount = state.users.filter((u) => u.subscriptionStatus === 'pending').length;
+  else if (f === 'rejected') list = list.filter((u) => { if (u.subscriptionStatus === 'rejected') return true; const m = u.manualPaymentRequest; return m && m.status === 'rejected'; });
+  state.pendingCount = state.users.filter((u) => isPendingUser(u)).length;
   buildNav();
   el.innerHTML = `
     <div class="toolbar">
@@ -890,22 +925,25 @@ function renderSubs() {
       </select>
       <span class="count">${list.length} comptes</span>
     </div>
-    ${list.length === 0 ? '<div class="card"><div class="empty"><i class="fas fa-inbox"></i>' + (f === 'pending' ? 'Aucune demande en attente.' : 'Aucun compte dans cette catégorie.') + '</div></div>' : `
+    ${list.length === 0 ? '<div class="card"><div class="empty"><i class="fas fa-inbox"></i>' + (f === 'pending' ? 'Aucune demande en attente — dès qu\'un élève envoie sa demande manuelle (WhatsApp), elle arrive ici.' : 'Aucun compte dans cette catégorie.') + '</div></div>' : `
     <div class="tbl-wrap"><table class="tbl">
       <thead><tr><th>Élève</th><th>Plan</th><th>Prix</th><th>Paiement</th><th>Statut</th><th>Fin</th><th>Actions</th></tr></thead>
       <tbody>${list.slice(0, 200).map((u) => {
         const prem = isPremiumActive(u);
-        const pending = u.subscriptionStatus === 'pending';
+        const pending = isPendingUser(u);
+        const manual = !!(u.manualPaymentRequest && isPendingUser(u) && u.subscriptionStatus !== 'pending');
+        const wa = uWhatsapp(u);
         return `<tr>
-          <td><div class="u-name">${esc(fullName(u))}</div><div class="u-mail">${esc(u.email)}${u.subscriptionWhatsapp ? ' · ' + esc(u.subscriptionWhatsapp) : ''}</div></td>
-          <td>${esc(planLabel(u.subscriptionPlan))}</td>
-          <td class="mono-price">${u.subscriptionPrice ? fmtF(u.subscriptionPrice) : '—'}${u.subscriptionPromoCode ? '<div class="u-mail">promo ' + esc(u.subscriptionPromoCode) + '</div>' : ''}</td>
-          <td>${u.subscriptionPaymentMethod ? esc(METHOD_LABELS[u.subscriptionPaymentMethod] || u.subscriptionPaymentMethod) : esc(u.subscriptionPaymentMethod || '—')}</td>
-          <td>${pending ? '<span class="badge b-red">en attente</span>' : prem ? '<span class="badge b-gold">actif</span>' : u.subscriptionStatus === 'rejected' ? '<span class="badge b-gray">refusé</span>' : '<span class="badge b-gray">' + esc(u.subscriptionStatus || '—') + '</span>'}</td>
+          <td><div class="u-name">${esc(fullName(u))}</div><div class="u-mail">${esc(u.email)}${wa ? ' · ' + esc(wa) : ''}</div></td>
+          <td>${esc(planLabel(uPlan(u)))}</td>
+          <td class="mono-price">${uPrice(u) ? fmtF(uPrice(u)) : '—'}${u.subscriptionPromoCode ? '<div class="u-mail">promo ' + esc(u.subscriptionPromoCode) + '</div>' : ''}</td>
+          <td>${u.subscriptionPaymentMethod ? esc(METHOD_LABELS[u.subscriptionPaymentMethod] || u.subscriptionPaymentMethod) : (u.manualPaymentRequest && u.manualPaymentRequest.paymentMethod ? METHOD_EMOJI[u.manualPaymentRequest.paymentMethod] + ' ' + esc(METHOD_LABELS[u.manualPaymentRequest.paymentMethod] || u.manualPaymentRequest.paymentMethod) : '—')}</td>
+          <td>${pending ? '<span class="badge b-red">en attente</span>' : prem ? '<span class="badge b-gold">actif</span>' : u.subscriptionStatus === 'rejected' || (u.manualPaymentRequest && u.manualPaymentRequest.status === 'rejected') ? '<span class="badge b-gray">refusé</span>' : '<span class="badge b-gray">' + esc(u.subscriptionStatus || '—') + '</span>'}</td>
           <td>${fmtDate(u.subscriptionEndDate)}</td>
           <td class="actions">
             ${pending ? `<button class="btn btn-sm btn-green" data-approve="${u.uid}"><i class="fas fa-check"></i> Approuver</button>
-            <button class="btn btn-sm btn-red" data-reject="${u.uid}"><i class="fas fa-xmark"></i></button>`
+            <button class="btn btn-sm btn-red" data-reject="${u.uid}"><i class="fas fa-xmark"></i></button>
+            ${wa && manual ? `<a class="btn btn-sm btn-ghost" target="_blank" rel="noopener" title="WhatsApp" href="https://wa.me/${esc(String(wa).replace(/[^0-9]/g, ''))}"><i class="fab fa-whatsapp"></i></a>` : ''}`
             : prem ? `<button class="btn btn-sm btn-ghost" data-revoke="${u.uid}">Retirer</button>` : `<button class="btn btn-sm" data-gift="${u.uid}">Offrir</button>`}
             <button class="btn btn-sm btn-ghost" data-detail="${u.uid}"><i class="fas fa-eye"></i></button>
           </td>
@@ -921,212 +959,116 @@ function renderSubs() {
 }
 
 // ════════════════════════════════════════════════════════════════
-// VUE 4 — ACHATS MANUELS (nouveau — indispensable)
-// Le propriétaire enregistre un paiement reçu hors plateforme
-// (Wave, Mynita, Amanata, espèces) : Premium est activé
-// immédiatement, la transaction est archivée dans `purchases`.
+// VUE 4 — AMBASSADEURS (✅ v9.3 — nouvelle console)
+// Le propriétaire accepte ou refuse les candidatures déposées sur
+// ambassadeur.html, suit les ambassadeurs actifs (code, clics, gains)
+// et retire un ambassadeur. TOUT se contrôle d'ici.
 // ════════════════════════════════════════════════════════════════
-const PRICES = { monthly: 3000, annual: 18000 };
-async function loadPurchases() {
-  const el = $('view-purchases');
-  if (el.dataset.built !== '1') { renderPurchasesShell(); el.dataset.built = '1'; }
-  const [pRes, uRes] = await Promise.all([
-    callApi('getPurchases', { limit: 150 }),
-    state.users.length ? Promise.resolve({ users: state.users }) : callApi('getUsers', { pageSize: 500 })
-  ]);
-  state.purchases = pRes.purchases || [];
-  state.users = uRes.users || [];
-  const dl = $('mpEmailList');
-  if (dl) dl.innerHTML = state.users.map((u) => `<option value="${esc(u.email)}">${esc(fullName(u))}</option>`).join('');
-  renderPurchases();
-}
-function renderPurchasesShell() {
-  const el = $('view-purchases');
-  el.innerHTML = `
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-head"><div>
-          <div class="card-title"><i class="fas fa-cash-register"></i> Enregistrer un achat</div>
-          <div class="card-sub">Paiement reçu par Wave, Mynita, Amanata ou en espèces → Premium activé immédiatement + notification envoyée à l'élève.</div>
-        </div></div>
-        <div class="frm">
-          <div class="fld"><label>Email du compte élève *</label>
-            <input type="email" id="mpEmail" list="mpEmailList" placeholder="eleve@exemple.com" autocomplete="off">
-            <datalist id="mpEmailList"></datalist>
-            <div class="hint">Commence à taper : les comptes connus sont proposés. L'élève doit déjà être inscrit.</div>
-          </div>
-          <div class="frm-row">
-            <div class="fld"><label>Formule *</label>
-              <select id="mpPlan">
-                <option value="monthly">Mensuel — ${fmtF(PRICES.monthly)}</option>
-                <option value="annual">Annuel — ${fmtF(PRICES.annual)}</option>
-              </select>
-            </div>
-            <div class="fld"><label>Moyen de paiement *</label>
-              <select id="mpMethod">
-                <option value="wave">Wave</option>
-                <option value="mynita">Mynita</option>
-                <option value="amanata">Amanata</option>
-                <option value="cash">Espèces</option>
-                <option value="other">Autre</option>
-              </select>
-            </div>
-          </div>
-          <div class="frm-row">
-            <div class="fld"><label>Montant reçu (FCFA) *</label>
-              <input type="number" id="mpAmount" min="0" step="100" placeholder="3000">
-              <div class="hint">Pré-rempli selon la formule — ajuste si réduction ou promo.</div>
-            </div>
-            <div class="fld"><label>Référence transaction</label>
-              <input type="text" id="mpRef" placeholder="ID Wave / Mynita…">
-            </div>
-          </div>
-          <div class="fld"><label>Note interne</label>
-            <textarea id="mpNote" rows="2" placeholder="Ex. : reçu en main propre au lycée…"></textarea>
-          </div>
-          <button class="btn btn-block" id="mpSubmit"><i class="fas fa-check"></i> Enregistrer et activer Premium</button>
-        </div>
-      </div>
-      <div>
-        <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
-          <div class="kpi green"><div class="k-num" id="mpKpiTotal">…</div><div class="k-lbl"><i class="fas fa-sack-dollar"></i> Encaissé (historique)</div></div>
-          <div class="kpi gold"><div class="k-num" id="mpKpiCount">…</div><div class="k-lbl"><i class="fas fa-receipt"></i> Achats enregistrés</div></div>
-          <div class="kpi blue"><div class="k-num" id="mpKpiMonth">…</div><div class="k-lbl"><i class="fas fa-calendar"></i> Ce mois-ci</div></div>
-        </div>
-        <div class="card" id="mpByMethod">
-          <div class="card-head"><div class="card-title"><i class="fas fa-chart-pie"></i> Répartition par moyen</div></div>
-          <div id="mpMethodBars"><div class="skeleton">…</div></div>
-        </div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-head"><div class="card-title"><i class="fas fa-receipt"></i> Historique des achats</div>
-        <span class="card-sub" id="mpCountLbl"></span></div>
-      <div id="mpTable"><div class="skeleton">…</div></div>
-    </div>`;
-  const planSel = $('mpPlan'), amountIn = $('mpAmount');
-  const syncAmount = () => { amountIn.value = String(PRICES[planSel.value] || 0); };
-  planSel.addEventListener('change', syncAmount); syncAmount();
-  $('mpEmail').addEventListener('input', (e) => {
-    const v = e.target.value.trim().toLowerCase();
-    const u = state.users.find((x) => (x.email || '').toLowerCase() === v);
-    if (u) e.target.style.borderColor = 'rgba(58,182,126,.5)';
-    else e.target.style.borderColor = '';
-  });
-  $('mpSubmit').addEventListener('click', submitManualPurchase);
-}
-async function submitManualPurchase() {
-  const email = $('mpEmail').value.trim();
-  const plan = $('mpPlan').value;
-  const method = $('mpMethod').value;
-  const amount = Number($('mpAmount').value) || 0;
-  const reference = $('mpRef').value.trim();
-  const note = $('mpNote').value.trim();
-  if (!email) return toast("Email de l'élève requis", 'error');
-  if (!email.includes('@')) return toast('Email invalide', 'error');
-  if (amount <= 0) return toast('Montant invalide', 'error');
-  const btn = $('mpSubmit');
-  btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner spin"></i> Enregistrement…';
+async function loadAmbassadeurs() {
+  const el = $('view-ambassadeurs');
+  el.innerHTML = '<div class="skeleton"><i class="fas fa-spinner spin"></i> Chargement des ambassadeurs…</div>';
   try {
-    const res = await callApi('createManualPurchase', { email, plan, method, amount, reference, note });
-    toast(`Premium activé pour ${res.email || email} — ${planLabel(plan)}`, 'success', 4200);
-    if (res.pushSent) toast(`Push envoyé (${res.pushSent} appareil${res.pushSent > 1 ? 's' : ''})`, 'info', 2600);
-    $('mpEmail').value = ''; $('mpRef').value = ''; $('mpNote').value = '';
-    logAction('manual_purchase_ui', res.uid || email, { plan, method, amount });
-    await loadPurchases();
+    const res = await callApi('getAmbassadorApplications');
+    state.ambApplications = res.applications || [];
+    state.ambassadors = res.ambassadors || [];
   } catch (e) {
-    toast(e.message || 'Échec de l\'enregistrement', 'error', 5000);
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = '<i class="fas fa-check"></i> Enregistrer et activer Premium';
+    el.innerHTML = `<div class="card"><div class="empty"><i class="fas fa-triangle-exclamation"></i>${esc(e.message || 'Chargement impossible')}</div></div>`;
+    return;
   }
-}
-function renderPurchases() {
-  const list = state.purchases;
-  const total = list.reduce((a, p) => a + (p.amount || 0), 0);
-  const now = new Date();
-  const monthTotal = list.filter((p) => { const d = toDate(p.createdAt); return d && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); })
-    .reduce((a, p) => a + (p.amount || 0), 0);
-  $('mpKpiTotal').textContent = fmtF(total);
-  $('mpKpiCount').textContent = fmtNum(list.length);
-  $('mpKpiMonth').textContent = fmtF(monthTotal);
-  const byMethod = {};
-  list.forEach((p) => { byMethod[p.method || 'other'] = (byMethod[p.method || 'other'] || 0) + (p.amount || 0); });
-  const maxM = Math.max(1, ...Object.values(byMethod));
-  $('mpMethodBars').innerHTML = Object.keys(byMethod).length === 0 ? '<div class="empty">Aucun achat enregistré pour l\'instant.</div>' :
-    Object.entries(byMethod).sort((a, b) => b[1] - a[1]).map(([m, v]) => `
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
-        <span style="width:86px;font-size:12px">${METHOD_EMOJI[m] || '💳'} ${esc(METHOD_LABELS[m] || m)}</span>
-        <div class="mini-bar" style="flex:1"><div style="width:${Math.round(v / maxM * 100)}%"></div></div>
-        <span style="width:86px;text-align:right;font-size:12px;font-weight:700">${fmtF(v)}</span>
-      </div>`).join('');
-  $('mpCountLbl').textContent = list.length + ' transaction' + (list.length > 1 ? 's' : '');
-  $('mpTable').innerHTML = list.length === 0 ? '<div class="empty"><i class="fas fa-receipt"></i>Aucun achat manuel enregistré — le premier arrive ici dès que tu en saisis un.</div>' : `
-    <div class="tbl-wrap"><table class="tbl">
-      <thead><tr><th>Date</th><th>Élève</th><th>Formule</th><th>Moyen</th><th>Montant</th><th>Référence</th><th>Par</th><th></th></tr></thead>
-      <tbody>${list.map((p) => `<tr>
-        <td>${fmtDT(p.createdAt)}</td>
-        <td><div class="u-name">${esc(p.fullName || p.email || '—')}</div><div class="u-mail">${esc(p.email || '')}</div></td>
-        <td>${esc(p.planLabel || planLabel(p.plan))}</td>
-        <td>${METHOD_EMOJI[p.method] || '💳'} ${esc(p.methodLabel || METHOD_LABELS[p.method] || p.method || '—')}</td>
-        <td class="mono-price">${fmtF(p.amount)}</td>
-        <td class="mono">${esc(p.reference || '—')}${p.note ? '<div class="u-mail">' + esc(p.note) + '</div>' : ''}</td>
-        <td class="u-mail">${esc(p.activatedBy || '—')}</td>
-        <td><button class="btn btn-sm btn-ghost" data-delpurchase="${esc(p.id)}" title="Supprimer la ligne"><i class="fas fa-trash"></i></button></td>
-      </tr>`).join('')}</tbody>
-    </table></div>`;
-  $('view-purchases').querySelectorAll('[data-delpurchase]').forEach((b) => b.addEventListener('click', async () => {
-    if (!(await confirmBox('Supprimer la ligne', 'La transaction sera retirée de l\'historique (le compte Premium de l\'élève n\'est pas modifié).', 'Supprimer', true))) return;
-    try { await callApi('deletePurchase', { id: b.dataset.delpurchase }); toast('Ligne supprimée', 'success'); loadPurchases(); }
-    catch (e) { toast(e.message, 'error'); }
-  }));
-}
-
-// ════════════════════════════════════════════════════════════════
-// VUE 5 — PREMIUM
-// ════════════════════════════════════════════════════════════════
-async function loadPremium() {
-  const el = $('view-premium');
-  if (state.users.length === 0) el.innerHTML = '<div class="skeleton"><i class="fas fa-spinner spin"></i> Chargement…</div>';
-  if (!state.users.length) { const r = await callApi('getUsers', { pageSize: 500 }); state.users = r.users || []; }
-  const prem = state.users.filter(isPremiumActive).sort((a, b) => (toDate(a.subscriptionEndDate)?.getTime() || 0) - (toDate(b.subscriptionEndDate)?.getTime() || 0));
-  const expSoon = prem.filter((u) => { const e = toDate(u.subscriptionEndDate); return e && e.getTime() - Date.now() < 7 * 86400000; });
+  const pending = state.ambApplications.filter((a) => !a.status || a.status === 'pending');
+  const processed = state.ambApplications.filter((a) => a.status && a.status !== 'pending');
+  const active = state.ambassadors.filter((a) => a.status === 'active');
+  const revoked = state.ambassadors.filter((a) => a.status === 'revoked');
+  state.ambPendingCount = pending.length;
+  buildNav();
   el.innerHTML = `
     <div class="kpis">
-      <div class="kpi gold"><div class="k-num">${prem.length}</div><div class="k-lbl"><i class="fas fa-crown"></i> Premium actifs</div></div>
-      <div class="kpi red"><div class="k-num">${expSoon.length}</div><div class="k-lbl"><i class="fas fa-hourglass-end"></i> Expirent < 7 jours</div></div>
-      <div class="kpi"><div class="k-num">${state.users.filter((u) => u.subscriptionStatus === 'rejected').length}</div><div class="k-lbl"><i class="fas fa-circle-xmark"></i> Refusés</div></div>
+      <div class="kpi ${pending.length ? 'red' : ''}"><div class="k-num">${pending.length}</div><div class="k-lbl"><i class="fas fa-hourglass-half"></i> Candidatures en attente</div></div>
+      <div class="kpi gold"><div class="k-num">${active.length}</div><div class="k-lbl"><i class="fas fa-user-astronaut"></i> Ambassadeurs actifs</div></div>
+      <div class="kpi green"><div class="k-num">${fmtF(active.reduce((a, x) => a + (Number(x.totalEarned) || 0), 0))}</div><div class="k-lbl"><i class="fas fa-coins"></i> Gains cumulés</div></div>
+      <div class="kpi blue"><div class="k-num">${fmtNum(active.reduce((a, x) => a + (Number(x.clicks) || 0), 0))}</div><div class="k-lbl"><i class="fas fa-hand-pointer"></i> Visites de liens</div></div>
     </div>
     <div class="card">
-      <div class="card-head"><div class="card-title"><i class="fas fa-gem"></i> Abonnés Premium</div>
-        <span class="card-sub">les expirations proches d'abord</span></div>
-      ${prem.length === 0 ? '<div class="empty"><i class="fas fa-crown"></i>Aucun élève Premium actif pour le moment.</div>' : `
+      <div class="card-head"><div class="card-title"><i class="fas fa-inbox"></i> Candidatures en attente</div>
+        <span class="card-sub">dépôt sur ambassadeur.html — accepter crée le code personnel</span></div>
+      ${pending.length === 0 ? '<div class="empty"><i class="fas fa-user-astronaut"></i>Aucune candidature en attente.</div>' : pending.map((a) => `
+        <div style="padding:12px 0;border-bottom:1px solid var(--border-soft)">
+          <div style="display:flex;align-items:flex-start;gap:10px">
+            <div style="flex:1;min-width:0">
+              <div class="u-name">${esc(a.fullName || a.uid)}</div>
+              <div class="u-mail">${esc(a.email || '—')}${a.phone ? ' · ' + esc(a.phone) : ''}${a.countryFr ? ' · ' + esc(a.countryFr) : ''}</div>
+              <div class="u-mail" style="margin-top:3px">🏫 ${esc(a.establishment || '—')} · promo « ${esc(a.promoName || '—')} » · ${fmtNum(a.promoSize)} élèves · peut inviter ${fmtNum(a.inviteCount)}</div>
+              ${a.motivation ? `<div style="font-size:12.5px;color:var(--text-dim);margin-top:6px;font-style:italic">« ${esc(a.motivation)} »</div>` : ''}
+              <div class="u-mail" style="margin-top:4px">${fmtDT(a.submittedAt)}</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <button class="btn btn-sm btn-green" data-amb-approve="${esc(a.uid)}"><i class="fas fa-check"></i> Accepter</button>
+              <button class="btn btn-sm btn-red" data-amb-reject="${esc(a.uid)}"><i class="fas fa-xmark"></i> Refuser</button>
+              ${a.phone ? `<a class="btn btn-sm btn-ghost" target="_blank" rel="noopener" href="https://wa.me/${esc(String(a.phone).replace(/[^0-9]/g, ''))}"><i class="fab fa-whatsapp"></i></a>` : ''}
+            </div>
+          </div>
+        </div>`).join('')}
+    </div>
+    <div class="card">
+      <div class="card-head"><div class="card-title"><i class="fas fa-user-astronaut"></i> Ambassadeurs actifs</div>
+        <span class="card-sub">code personnel · clics · gains</span></div>
+      ${active.length === 0 ? '<div class="empty">Aucun ambassadeur actif pour le moment.</div>' : `
       <div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>Élève</th><th>Plan</th><th>Depuis</th><th>Expire</th><th>Actions</th></tr></thead>
-        <tbody>${prem.map((u) => {
-          const end = toDate(u.subscriptionEndDate);
-          const soon = end && end.getTime() - Date.now() < 7 * 86400000;
-          return `<tr>
-            <td><div class="u-name">${esc(fullName(u))}</div><div class="u-mail">${esc(u.email)}</div></td>
-            <td><span class="badge b-gold">${esc(planLabel(u.subscriptionPlan))}</span></td>
-            <td>${fmtDate(u.subscriptionStartDate || u.subscriptionActivatedAt)}</td>
-            <td>${fmtDate(u.subscriptionEndDate)} ${soon ? '<span class="badge b-red">bientôt</span>' : ''}</td>
-            <td class="actions">
-              <button class="btn btn-sm" data-gift="${u.uid}">Prolonger</button>
-              <button class="btn btn-sm btn-ghost" data-revoke="${u.uid}">Retirer</button>
-              <button class="btn btn-sm btn-ghost" data-detail="${u.uid}"><i class="fas fa-eye"></i></button>
-            </td>
-          </tr>`;
-        }).join('')}</tbody>
+        <thead><tr><th>Ambassadeur</th><th>Code</th><th>Clics</th><th>Gains</th><th>Depuis</th><th></th></tr></thead>
+        <tbody>${active.map((a) => `
+          <tr>
+            <td><div class="u-name">${esc(a.fullName || a.uid)}</div><div class="u-mail">${esc(a.email || '—')}</div></td>
+            <td class="mono"><strong>${esc(a.code || '—')}</strong></td>
+            <td>${fmtNum(a.clicks)}</td>
+            <td class="mono-price">${fmtF(a.totalEarned)}</td>
+            <td>${fmtDate(a.createdAt)}</td>
+            <td><button class="btn btn-sm btn-ghost" data-amb-revoke="${esc(a.uid)}" title="Retirer le statut ambassadeur"><i class="fas fa-user-slash"></i></button></td>
+          </tr>`).join('')}</tbody>
       </table></div>`}
-    </div>`;
-  el.querySelectorAll('[data-gift]').forEach((b) => b.addEventListener('click', () => giftModal(b.dataset.gift)));
-  el.querySelectorAll('[data-revoke]').forEach((b) => b.addEventListener('click', () => revokePrem(b.dataset.revoke)));
-  el.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', () => userDetail(b.dataset.detail)));
+    </div>
+    ${processed.length ? `
+    <div class="card">
+      <div class="card-head"><div class="card-title"><i class="fas fa-clock-rotate-left"></i> Candidatures traitées</div></div>
+      ${processed.slice(0, 20).map((a) => `
+        <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border-soft);font-size:12.5px">
+          <div style="flex:1;min-width:0"><strong>${esc(a.fullName || a.uid)}</strong>
+            <div class="u-mail">${esc(a.email || '—')} · ${fmtDT(a.submittedAt)}${a.processedBy ? ' · par ' + esc(a.processedBy) : ''}</div></div>
+          <span class="badge ${a.status === 'approved' ? 'b-green' : 'b-gray'}">${a.status === 'approved' ? 'acceptée' : esc(a.status)}</span>
+        </div>`).join('')}
+    </div>` : ''}
+    ${revoked.length ? `
+    <div class="card">
+      <div class="card-head"><div class="card-title"><i class="fas fa-user-slash"></i> Ambassadeurs retirés (${revoked.length})</div></div>
+      <div class="u-mail">${revoked.map((a) => esc(a.fullName || a.uid)).join(' · ')}</div>
+    </div>` : ''}`;
+  el.querySelectorAll('[data-amb-approve]').forEach((b) => b.addEventListener('click', () => approveAmb(b.dataset.ambApprove)));
+  el.querySelectorAll('[data-amb-reject]').forEach((b) => b.addEventListener('click', () => rejectAmb(b.dataset.ambReject)));
+  el.querySelectorAll('[data-amb-revoke]').forEach((b) => b.addEventListener('click', () => revokeAmb(b.dataset.ambRevoke)));
+}
+async function approveAmb(uid) {
+  if (!(await confirmBox('Accepter la candidature', 'Un code personnel sera créé pour cet élève et il deviendra ambassadeur (commission 10 %). Une notification lui sera envoyée.', 'Accepter'))) return;
+  try {
+    const res = await callApi('approveAmbassador', { uid });
+    toast(`Ambassadeur validé — code : ${res.code || '?'}`, 'success', 5000);
+    loadAmbassadeurs();
+  } catch (e) { toast(e.message, 'error'); }
+}
+async function rejectAmb(uid) {
+  if (!(await confirmBox('Refuser la candidature', 'La candidature sera marquée refusée et l\'élève sera notifié.', 'Refuser', true))) return;
+  try { await callApi('rejectAmbassador', { uid }); toast('Candidature refusée', 'success'); loadAmbassadeurs(); }
+  catch (e) { toast(e.message, 'error'); }
+}
+async function revokeAmb(uid) {
+  if (!(await confirmBox('Retirer le statut ambassadeur', 'Le lien de parrainage cessera de fonctionner pour cet élève.', 'Retirer', true))) return;
+  try { await callApi('revokeAmbassador', { uid }); toast('Statut ambassadeur retiré', 'success'); loadAmbassadeurs(); }
+  catch (e) { toast(e.message, 'error'); }
 }
 
+
 // ════════════════════════════════════════════════════════════════
-// VUE 6 — FINANCES
+// VUE 6 — FINANCES (✅ v9.3 — fusion : héberge aussi l'historique des
+// achats manuels ; le formulaire de saisie a disparu, chaque activation
+// d'une demande archive automatiquement la transaction)
 // ════════════════════════════════════════════════════════════════
 async function loadFinance() {
   const el = $('view-finance');
@@ -1142,35 +1084,51 @@ async function loadFinance() {
   const annual = prem.filter((u) => u.subscriptionPlan === 'annual').length;
   const mrr = monthly * PRICES.monthly + annual * PRICES.annual;
   const manualTotal = state.purchases.reduce((a, p) => a + (p.amount || 0), 0);
-  const pending = state.users.filter((u) => u.subscriptionStatus === 'pending');
-  const pendingValue = pending.reduce((a, u) => a + (Number(u.subscriptionPrice) || (u.subscriptionPlan === 'annual' ? PRICES.annual : PRICES.monthly)), 0);
+  const expSoon = prem.filter((u) => { const e = toDate(u.subscriptionEndDate); return e && e.getTime() - Date.now() < 7 * 86400000; });
+  /* ✅ v9.3 — en attente = webhook + demandes manuelles (WhatsApp) */
+  const pending = state.users.filter((u) => isPendingUser(u));
+  const pendingValue = pending.reduce((a, u) => a + (Number(uPrice(u)) || (uPlan(u) === 'annual' ? PRICES.annual : PRICES.monthly)), 0);
+  const now = new Date();
+  const monthTotal = state.purchases.filter((p) => { const d = toDate(p.createdAt); return d && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); })
+    .reduce((a, p) => a + (p.amount || 0), 0);
   el.innerHTML = `
     <div class="kpis">
       <div class="kpi green"><div class="k-num">${fmtF(mrr)}</div><div class="k-lbl"><i class="fas fa-rotate"></i> Valeur abonnements actifs / période</div></div>
       <div class="kpi"><div class="k-num">${monthly}</div><div class="k-lbl"><i class="fas fa-calendar"></i> Mensuels × ${fmtNum(PRICES.monthly)} F</div></div>
       <div class="kpi"><div class="k-num">${annual}</div><div class="k-lbl"><i class="fas fa-calendar-days"></i> Annuels × ${fmtNum(PRICES.annual)} F</div></div>
-      <div class="kpi gold"><div class="k-num">${fmtF(manualTotal)}</div><div class="k-lbl"><i class="fas fa-cash-register"></i> Encaissements manuels (historique)</div></div>
+      <div class="kpi gold"><div class="k-num">${fmtF(manualTotal)}</div><div class="k-lbl"><i class="fas fa-cash-register"></i> Encaissements (historique)</div></div>
+      <div class="kpi blue"><div class="k-num">${fmtF(monthTotal)}</div><div class="k-lbl"><i class="fas fa-calendar"></i> Ce mois-ci</div></div>
       <div class="kpi ${pending.length ? 'red' : ''}"><div class="k-num">${fmtF(pendingValue)}</div><div class="k-lbl"><i class="fas fa-hourglass-half"></i> En attente de validation (${pending.length})</div></div>
+      <div class="kpi ${expSoon.length ? 'red' : ''}"><div class="k-num">${expSoon.length}</div><div class="k-lbl"><i class="fas fa-hourglass-end"></i> Premium expirent < 7 jours</div></div>
     </div>
+    ${expSoon.length ? `
+    <div class="card">
+      <div class="card-head"><div class="card-title"><i class="fas fa-hourglass-end"></i> Premium à relancer cette semaine</div></div>
+      ${expSoon.map((u) => `
+        <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border-soft);font-size:12.5px">
+          <div style="flex:1"><strong>${esc(fullName(u))}</strong>
+            <div class="u-mail">${esc(u.email)} · ${esc(planLabel(u.subscriptionPlan))} · fin ${fmtDate(u.subscriptionEndDate)}</div></div>
+          ${uWhatsapp(u) ? `<a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="https://wa.me/${esc(String(uWhatsapp(u)).replace(/[^0-9]/g, ''))}?text=${encodeURIComponent('Bonjour ! Ton abonnement ARVEXA expire bientôt — veux-tu le renouveler ?')}"><i class="fab fa-whatsapp"></i></a>` : ''}
+        </div>`).join('')}
+    </div>` : ''}
     <div class="grid-2">
       <div class="card"><div class="card-head"><div class="card-title"><i class="fas fa-chart-pie"></i> Encaissements par moyen</div></div>
         <div class="chart-box"><canvas id="financeChart"></canvas></div></div>
-      <div class="card"><div class="card-head"><div class="card-title"><i class="fas fa-chart-bar"></i> Achats manuels par mois</div></div>
+      <div class="card"><div class="card-head"><div class="card-title"><i class="fas fa-chart-bar"></i> Encaissements par mois</div></div>
         <div class="chart-box"><canvas id="financeMonthlyChart"></canvas></div></div>
     </div>
     <div class="card">
       <div class="card-head"><div class="card-title"><i class="fas fa-receipt"></i> Dernières transactions manuelles</div>
-        <button class="btn btn-sm btn-ghost" data-goto="purchases">Saisir un achat</button></div>
-      ${state.purchases.length === 0 ? '<div class="empty">Aucune transaction — saisis ton premier achat dans « Achats manuels ».</div>'
-      : state.purchases.slice(0, 10).map((p) => `
+        <span class="card-sub" id="finCountLbl">${state.purchases.length} transaction${state.purchases.length > 1 ? 's' : ''}</span></div>
+      ${state.purchases.length === 0 ? '<div class="empty">Aucune transaction pour l\'instant — chaque demande manuelle validée s\'archive ici automatiquement.</div>'
+      : state.purchases.slice(0, 20).map((p) => `
         <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border-soft);font-size:12.5px">
           <span>${METHOD_EMOJI[p.method] || '💳'}</span>
           <div style="flex:1"><strong>${esc(p.fullName || p.email)}</strong> <span style="color:var(--text-muted)">· ${esc(p.planLabel || planLabel(p.plan))}</span>
-            <div class="u-mail">${fmtDT(p.createdAt)}${p.reference ? ' · réf ' + esc(p.reference) : ''}</div></div>
+            <div class="u-mail">${fmtDT(p.createdAt)}${p.reference ? ' · réf ' + esc(p.reference) : ''}${p.note ? ' · ' + esc(p.note) : ''}</div></div>
           <span class="mono-price">${fmtF(p.amount)}</span>
         </div>`).join('')}
     </div>`;
-  el.querySelector('[data-goto]').addEventListener('click', () => setView('purchases'));
   renderCharts();
 }
 
@@ -1184,11 +1142,14 @@ async function loadAnalytics() {
   const range = el.dataset.range || '7days';
   const days = ANALYTICS_RANGES[range];
   const startTs = days ? Date.now() - days * 86400000 : 0;
-  const [aRes, hRes] = await Promise.all([
+  /* ✅ v9.3 — la rétention est chargée ICI (fusionnée dans l'analytique) */
+  const [aRes, hRes, rRes] = await Promise.all([
     callApi('getAnalytics', { startTs, endTs: Date.now(), filter: 'all', includeAdmin: false }).catch((e) => ({ error: e.message })),
-    callApi('getAnalyticsHealth').catch(() => null)
+    callApi('getAnalyticsHealth').catch(() => null),
+    callApi('getRetention').catch(() => null)
   ]);
   state.health = hRes;
+  state.retention = rRes;
   if (aRes.error) { el.innerHTML = `<div class="card"><div class="empty"><i class="fas fa-triangle-exclamation"></i>Analytique indisponible : ${esc(aRes.error)}</div></div>`; return; }
   state.analytics = aRes;
   const s = aRes.summary || {};
@@ -1241,7 +1202,8 @@ async function loadAnalytics() {
         <div class="card"><div class="card-head"><div class="card-title"><i class="fas fa-hand-pointer"></i> Fonctions préférées</div></div>
           ${barsFor(aRes.topFeatures)}</div>
       </div>
-    </div>`;
+    </div>
+    ${rRes ? retentionSectionHtml(rRes) : ''}`;
   $('anRange').addEventListener('change', (e) => { el.dataset.range = e.target.value; loadAnalytics(); });
   const rb = $('healthRecheck'); if (rb) rb.addEventListener('click', () => loadAnalytics());
   $('anExport').addEventListener('click', exportAnalyticsCsv);
@@ -1272,17 +1234,12 @@ function exportAnalyticsCsv() {
   toast('Export CSV téléchargé', 'success');
 }
 
-// ════════════════════════════════════════════════════════════════
-// VUE 8 — RÉTENTION
-// ════════════════════════════════════════════════════════════════
-async function loadRetention() {
-  const el = $('view-retention');
-  el.innerHTML = '<div class="skeleton"><i class="fas fa-spinner spin"></i> Calcul de la rétention…</div>';
-  const res = await callApi('getRetention');
-  state.retention = res;
+/* ✅ v9.3 — RÉTENTION : fusionnée dans l'Analytique (plus de vue
+   séparée). La section s'ajoute en bas de la page Analytique. */
+function retentionSectionHtml(res) {
   const b = res.buckets || {};
-  el.innerHTML = `
-    <div class="kpis">
+  return `
+    <div class="kpis" style="margin-top:16px">
       <div class="kpi green"><div class="k-num">${fmtNum(b.active1 || 0)}</div><div class="k-lbl"><i class="fas fa-bolt"></i> Actifs 24 h</div></div>
       <div class="kpi green"><div class="k-num">${fmtNum(b.active7 || 0)}</div><div class="k-lbl"><i class="fas fa-calendar-week"></i> Actifs 7 j</div></div>
       <div class="kpi gold"><div class="k-num">${res.retained7 ?? '—'}<small> %</small></div><div class="k-lbl"><i class="fas fa-heart-pulse"></i> Rétention 7 j</div></div>
@@ -1296,7 +1253,7 @@ async function loadRetention() {
         <span class="card-sub">du plus récent au plus ancien — clique pour ouvrir la fiche</span></div>
       <div class="tbl-wrap"><table class="tbl">
         <thead><tr><th>Élève</th><th>Dernier accès</th><th>Inactivité</th><th>Temps cumulé</th><th>Sections</th><th>Statut</th></tr></thead>
-        <tbody>${(res.users || []).slice(0, 250).map((r) => `
+        <tbody>${(res.users || []).slice(0, 120).map((r) => `
           <tr style="cursor:pointer" data-detail-uid="${esc(r.uid)}">
             <td><div class="u-name">${esc(r.name)}</div><div class="u-mail">${esc(r.email || '')}</div></td>
             <td>${fmtDate(r.lastSeenDate || r.lastSeen)}</td>
@@ -1307,8 +1264,9 @@ async function loadRetention() {
           </tr>`).join('')}</tbody>
       </table></div>
     </div>`;
-  el.querySelectorAll('[data-detail-uid]').forEach((tr) => tr.addEventListener('click', () => userDetail(tr.dataset.detailUid)));
 }
+/* les lignes data-detail-uid (élèves les plus actifs + inactivité) sont
+   liées globalement à la fin de loadAnalytics */
 
 // ════════════════════════════════════════════════════════════════
 // VUE 9 — MODÉRATION
@@ -1595,7 +1553,7 @@ async function loadSettings() {
         <dl class="kv">
           <dt>Connecté</dt><dd>${esc(state.user?.email || '—')}</dd>
           <dt>Rôle</dt><dd>${esc(state.userData?.role || 'admin')}</dd>
-          <dt>Console</dt><dd>v3.0</dd>
+          <dt>Console</dt><dd>v3.1</dd>
           <dt>Site</dt><dd><a href="https://arvexa-academy.vercel.app" target="_blank" rel="noopener" style="color:var(--accent-bright)">arvexa-academy.vercel.app</a></dd>
         </dl>
         <button class="btn btn-red btn-sm" style="margin-top:14px" onclick="window.__adminLogout()"><i class="fas fa-right-from-bracket"></i> Déconnexion</button>
@@ -1627,7 +1585,8 @@ async function userDetail(uid) {
       <dt>Inscrit le</dt><dd>${fmtDate(u.createdAt)}</dd>
       <dt>Dernière connexion</dt><dd>${fmtDT(u.lastLogin)}</dd>
       <dt>Statut</dt><dd>${u.accountStatus === 'blocked' ? '<span class="badge b-red">bloqué</span>' : '<span class="badge b-green">actif</span>'}</dd>
-      <dt>Abonnement</dt><dd>${prem ? '<span class="badge b-gold">' + esc(planLabel(u.subscriptionPlan)) + ' jusqu\'au ' + fmtDate(u.subscriptionEndDate) + '</span>' : '<span class="badge b-gray">gratuit</span>'}${u.subscriptionStatus === 'pending' ? ' <span class="badge b-red">demande en attente</span>' : ''}</dd>
+      <dt>Abonnement</dt><dd>${prem ? '<span class="badge b-gold">' + esc(planLabel(uPlan(u))) + ' jusqu\'au ' + fmtDate(u.subscriptionEndDate) + '</span>' : '<span class="badge b-gray">gratuit</span>'}${isPendingUser(u) ? ' <span class="badge b-red">demande en attente</span>' : ''}</dd>
+      ${u.manualPaymentRequest ? `<dt>Demande manuelle</dt><dd><span class="badge ${u.manualPaymentRequest.status === 'pending' ? 'b-red' : u.manualPaymentRequest.status === 'approved' ? 'b-green' : 'b-gray'}">${esc(u.manualPaymentRequest.status || 'pending')}</span> · ${esc(planLabel(u.manualPaymentRequest.plan))} · ${u.manualPaymentRequest.price ? fmtF(u.manualPaymentRequest.price) : '—'}${u.manualPaymentRequest.updatedAt ? ' · ' + fmtDT(u.manualPaymentRequest.updatedAt) : ''}</dd>` : ''}
       <dt>Push</dt><dd>${u.hasFcmToken ? '<span class="badge b-green">token actif</span>' : '<span class="badge b-gray">aucun token</span>'}</dd>
     </dl>
     <div class="sec-title">Actions</div>
