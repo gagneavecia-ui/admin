@@ -249,6 +249,18 @@ function serializeUser(doc) {
       status: data.manualPaymentRequest.status || 'pending',
       updatedAt: toISO(data.manualPaymentRequest.updatedAt)
     } : null,
+    /* ✅ v9.4 — DEMANDE DE PACK (Marketplace, bouton « Manuel ») : le site
+       écrit la demande de l'élève dans `manualPackRequest` (champ libre,
+       non verrouillé par les règles). La console Marketplace la liste et
+       l'active en un tap dès que le paiement WhatsApp est confirmé. */
+    manualPackRequest: data.manualPackRequest ? {
+      packId: data.manualPackRequest.packId || null,
+      title: data.manualPackRequest.title || null,
+      price: Number(data.manualPackRequest.price) || 0,
+      requestId: data.manualPackRequest.requestId || null,
+      status: data.manualPackRequest.status || 'pending',
+      updatedAt: toISO(data.manualPackRequest.updatedAt)
+    } : null,
     createdAt: toISO(data.createdAt),
     updatedAt: toISO(data.updatedAt),
     lastLogin: toISO(data.lastLogin),
@@ -2329,6 +2341,363 @@ async function revokeAmbassador({ uid }, adminCtx) {
   return { ok: true };
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   ✅ v9.4 — MARKETPLACE : PACKS DE REQUÊTES, DEMANDES MANUELLES &
+   CODES DE RECHARGEMENT (principe « carte de crédit téléphonique »).
+
+   Le propriétaire vend maintenant TOUT par WhatsApp :
+   · l'élève tape « Manuel » sur un pack → la demande s'enregistre côté
+     site (users/{uid}.manualPackRequest) et WhatsApp s'ouvre avec le
+     message prérempli ;
+   · l'élève paie → le propriétaire lui donne UN CODE DE RECHARGEMENT
+     (comme une carte de crédit phone) → l'élève entre le code dans la
+     Marketplace → le serveur crédite sa réserve ;
+   · ou le propriétaire active directement le pack depuis la console
+     (email de l'élève + type de requête).
+
+   Catalogue : MIROIR EXACT de CREDIT_PACKS (api/creer-checkout.mjs côté
+   site) — mêmes titres, mêmes prix, mêmes réserves. Jamais depuis le
+   client : le client ne peut ni créer un code, ni créditer (règles
+   Firestore : recharge_codes = lecture/écriture refusées au SDK web).
+   ═══════════════════════════════════════════════════════════════════ */
+const RECHARGE_PACKS = {
+  'resume-1':  { title: 'Résumé · 1 requête',     credits: 1,  validityDays: 30, price: 300,  creditPage: 'resume' },
+  'resume-5':  { title: 'Résumé · 5 requêtes',    credits: 5,  validityDays: 30, price: 700,  creditPage: 'resume' },
+  'resume-12': { title: 'Résumé · 12 requêtes',   credits: 12, validityDays: 30, price: 1500, creditPage: 'resume' },
+  'exam-1':    { title: 'Examen · 1 requête',     credits: 1,  validityDays: 30, price: 350,  creditPage: 'exam' },
+  'exam-5':    { title: 'Examen · 5 requêtes',    credits: 5,  validityDays: 30, price: 750,  creditPage: 'exam' },
+  'exam-10':   { title: 'Examen · 10 requêtes',   credits: 10, validityDays: 30, price: 1500, creditPage: 'exam' },
+  'flash-1':   { title: 'Flash Cards · 1 requête',  credits: 1,  validityDays: 30, price: 200,  creditPage: 'flash' },
+  'flash-5':   { title: 'Flash Cards · 5 requêtes', credits: 5,  validityDays: 30, price: 500,  creditPage: 'flash' },
+  'flash-12':  { title: 'Flash Cards · 12 requêtes', credits: 12, validityDays: 30, price: 1000, creditPage: 'flash' }
+};
+const RECHARGE_PAGE_LABELS = {
+  resume: 'Résumé', chat: 'Chat', exam: 'Examen', flash: 'Flash Cards', global: 'Global'
+};
+/* Alphabet sans ambiguïté (pas de 0/O, 1/I/L) — l'élève recopie le code
+   depuis WhatsApp : chaque caractère doit se lire sans hésitation. */
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+function normalizeRechargeCode(raw) {
+  return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function genRechargeCode() {
+  let body = '';
+  for (let i = 0; i < 8; i++) body += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+  const pretty = `ARV-${body.slice(0, 4)}-${body.slice(4)}`;
+  return { pretty, docId: 'ARV' + body };
+}
+
+/* ── Crédite le pack d'un élève (même maths que api/_credits.js côté
+      site : réserve dédiée + validité cumulée à la fin du pack courant,
+      personne ne perd un seul jour de validité). ── */
+const PACK_PAGE_FIELD = { resume: 'aiCreditsResume', chat: 'aiCreditsChat', exam: 'aiCreditsExam', flash: 'aiCreditsFlash' };
+
+async function creditPackToUser(db, uid, { credits, validityDays, page }) {
+  const amount = Math.max(1, Math.floor(Number(credits) || 0));
+  const days = Math.max(1, Math.floor(Number(validityDays) || 30));
+  const pageField = page && PACK_PAGE_FIELD[page] ? PACK_PAGE_FIELD[page] : null;
+  const userRef = db.collection('users').doc(uid);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(userRef);
+    const data = snap.exists ? snap.data() : {};
+    let expiryMs = 0;
+    if (data?.creditsExpiry?.toDate) expiryMs = data.creditsExpiry.toDate().getTime();
+    else if (data?.creditsExpiry?.seconds) expiryMs = data.creditsExpiry.seconds * 1000;
+    const now = Date.now();
+    const base = expiryMs > now ? expiryMs : now;
+    const newExpiry = new Date(base + days * 24 * 60 * 60 * 1000);
+    if (pageField) {
+      const current = Math.max(0, Number(data?.[pageField] || 0));
+      tx.update(userRef, {
+        [pageField]: current + amount,
+        creditsExpiry: newExpiry,
+        creditsUpdatedAt: new Date()
+      });
+      return { credits: current + amount, pageCredits: current + amount, expiryMs: newExpiry.getTime() };
+    }
+    const current = Math.max(0, Number(data?.aiCredits || 0));
+    tx.update(userRef, {
+      aiCredits: current + amount,
+      creditsExpiry: newExpiry,
+      creditsUpdatedAt: new Date()
+    });
+    return { credits: current + amount, expiryMs: newExpiry.getTime() };
+  });
+}
+
+/* ── Archive la vente dans les DEUX journaux (console Finances = collection
+      top-level `purchases` ; bibliothèque de l'élève = sous-collection
+      users/{uid}/purchases). ── */
+async function archivePackPurchase(db, { uid, email, fullName, pack, source, activatedBy, expiresMs, purchaseRef }) {
+  const { FieldValue } = getAdminServices();
+  const common = {
+    kind: 'credits',
+    packId: pack.packId,
+    title: pack.title,
+    credits: pack.credits,
+    creditPage: pack.creditPage,
+    validityDays: pack.validityDays,
+    amount: pack.price,
+    status: 'granted',
+    source,
+    activatedBy: activatedBy || 'admin',
+    createdAt: FieldValue.serverTimestamp()
+  };
+  try {
+    await db.collection('purchases').add({
+      ...common,
+      uid,
+      email: email || '',
+      fullName: fullName || email || uid,
+      method: 'whatsapp',
+      methodLabel: 'WhatsApp',
+      reference: purchaseRef || '',
+      note: source === 'request' ? 'Demande manuelle (WhatsApp) validée' : 'Activation manuelle (console)',
+      expiresAt: expiresMs ? new Date(expiresMs) : null
+    });
+  } catch (e) { /* best-effort */ }
+  try {
+    await db.collection('users').doc(uid).collection('purchases').doc(String(purchaseRef || ('pack-' + Date.now().toString(36)))).set({
+      ...common,
+      expiresAt: expiresMs ? new Date(expiresMs) : null
+    });
+  } catch (e) { /* best-effort */ }
+}
+
+async function notifyPackGranted(db, uid, data, pack, balance) {
+  const { FieldValue } = getAdminServices();
+  const pageLabel = RECHARGE_PAGE_LABELS[pack.creditPage] || 'requêtes';
+  const notifTitle = '⚡ Requêtes ajoutées !';
+  const notifBody = `+${pack.credits} requête${pack.credits > 1 ? 's' : ''} ${pack.title} — réserve ${pageLabel} : ${balance.credits}. Valable ${pack.validityDays} jours.`;
+  try {
+    await db.collection('users').doc(String(uid)).collection('notifications').add({
+      title: notifTitle,
+      body: notifBody,
+      type: 'success',
+      read: false,
+      createdAt: FieldValue.serverTimestamp()
+    });
+  } catch (e) { /* best-effort */ }
+  const tokens = getPrimaryUserTokens(data);
+  if (tokens.length > 0) {
+    try {
+      const pushResult = await sendPushToUsers(tokens, { title: notifTitle, body: notifBody, type: 'success' });
+      if (pushResult.invalidTokens.length > 0) {
+        const invalidSet = new Set(pushResult.invalidTokens);
+        const remaining = tokens.filter((t) => !invalidSet.has(t));
+        await db.collection('users').doc(String(uid)).update({
+          fcmTokens: remaining.length > 0 ? remaining : FieldValue.delete(),
+          fcmToken: remaining[0] || FieldValue.delete()
+        }).catch(() => {});
+      }
+      return pushResult;
+    } catch (e) { /* best-effort */ }
+  }
+  return null;
+}
+
+/* ── ACTIVER UN PACK : depuis la console (email + type de requête) ou
+      depuis une demande manuelle en attente. ── */
+async function activateUserPack(body, adminCtx) {
+  const { db, FieldValue } = getAdminServices();
+  const packId = String(body.packId || '').trim();
+  const pack = RECHARGE_PACKS[packId];
+  if (!pack) throw { status: 400, message: 'Type de requête inconnu : ' + packId };
+
+  const { docRef, data } = await resolveUserByEmailOrUid(body);
+  const uid = docRef.id;
+  const fullName = [data.firstName, data.lastName].filter(Boolean).join(' ') || data.email || uid;
+
+  const requestId = String(body.requestId || '').trim();
+  const pending = data.manualPackRequest;
+  const closesRequest = !!(requestId && pending && pending.requestId === requestId && (pending.status === 'pending' || !pending.status));
+
+  const balance = await creditPackToUser(db, uid, pack);
+
+  const updates = {
+    creditsUpdatedAt: new Date(),
+    updatedAt: FieldValue.serverTimestamp()
+  };
+  if (closesRequest) {
+    updates['manualPackRequest.status'] = 'approved';
+    updates['manualPackRequest.approvedAt'] = new Date().toISOString();
+    updates['manualPackRequest.approvedBy'] = adminCtx?.email || 'admin';
+  }
+  await docRef.update(updates);
+
+  await archivePackPurchase(db, {
+    uid, email: data.email || '', fullName, pack,
+    source: closesRequest ? 'request' : 'admin',
+    activatedBy: adminCtx?.email || 'admin',
+    expiresMs: balance.expiryMs,
+    purchaseRef: requestId || null
+  });
+
+  await notifyPackGranted(db, uid, data, pack, balance);
+
+  try {
+    await logAction({
+      action: closesRequest ? 'pack_request_approved' : 'pack_activated',
+      target: data.email || uid,
+      details: { packId, title: pack.title, credits: pack.credits, price: pack.price },
+      adminEmail: adminCtx?.email,
+      adminUid: adminCtx?.uid
+    });
+  } catch (e) { /* best-effort */ }
+
+  return {
+    ok: true,
+    uid,
+    email: data.email || '',
+    packId,
+    title: pack.title,
+    credits: pack.credits,
+    balance: balance.credits,
+    expiryMs: balance.expiryMs,
+    closesRequest
+  };
+}
+
+async function rejectPackRequest({ uid }, adminCtx) {
+  const { db, FieldValue } = getAdminServices();
+  if (!uid) throw { status: 400, message: 'Demande manquante.' };
+  const userRef = db.collection('users').doc(String(uid));
+  const snap = await userRef.get();
+  if (!snap.exists) throw { status: 404, message: 'Utilisateur introuvable.' };
+  const data = snap.data();
+  if (!data.manualPackRequest) throw { status: 404, message: 'Aucune demande de pack en attente pour cet élève.' };
+
+  await userRef.update({
+    'manualPackRequest.status': 'rejected',
+    'manualPackRequest.rejectedAt': new Date().toISOString(),
+    'manualPackRequest.rejectedBy': adminCtx?.email || 'admin',
+    updatedAt: FieldValue.serverTimestamp()
+  });
+
+  try {
+    await db.collection('users').doc(String(uid)).collection('notifications').add({
+      title: '❌ Demande refusée',
+      body: "Ta demande de pack n'a pas pu être validée. Contacte l'équipe sur WhatsApp si tu as déjà payé.",
+      type: 'error',
+      read: false,
+      createdAt: FieldValue.serverTimestamp()
+    });
+  } catch (e) { /* best-effort */ }
+
+  try {
+    await logAction({ action: 'pack_request_rejected', target: data.email || String(uid), adminEmail: adminCtx?.email, adminUid: adminCtx?.uid });
+  } catch (e) { /* best-effort */ }
+  return { ok: true };
+}
+
+/* ── CODES DE RECHARGEMENT : génération par lots (comme des cartes de
+      crédit prépayées). Le code existe dans Firestore AVANT d'être donné
+      à l'élève ; il n'est utilisable QU'UNE FOIS. ── */
+async function createRechargeCodes({ packId, count = 1 }, adminCtx) {
+  const { db, FieldValue } = getAdminServices();
+  const pack = RECHARGE_PACKS[String(packId || '').trim()];
+  if (!pack) throw { status: 400, message: 'Type de requête inconnu : ' + packId };
+  const n = Math.max(1, Math.min(Math.floor(Number(count) || 1), 50));
+  const codes = [];
+  const nowIso = new Date().toISOString();
+  for (let i = 0; i < n; i++) {
+    let created = null;
+    for (let attempt = 0; attempt < 6 && !created; attempt++) {
+      const { pretty, docId } = genRechargeCode();
+      try {
+        await db.collection('recharge_codes').doc(docId).create({
+          code: pretty,
+          packId: pack.packId,
+          title: pack.title,
+          credits: pack.credits,
+          creditPage: pack.creditPage,
+          validityDays: pack.validityDays,
+          price: pack.price,
+          status: 'unused',
+          createdAt: FieldValue.serverTimestamp(),
+          createdAtIso: nowIso,
+          createdBy: adminCtx?.email || 'admin'
+        });
+        created = { code: pretty, id: docId, packId: pack.packId, title: pack.title, credits: pack.credits, price: pack.price };
+      } catch (e) { /* collision improbable → nouvel essai */ }
+    }
+    if (created) codes.push(created);
+    else throw { status: 500, message: 'Génération impossible — réessaie.' };
+  }
+  try {
+    await logAction({
+      action: 'recharge_codes_created',
+      target: pack.packId,
+      details: { count: codes.length, codes: codes.map((c) => c.code) },
+      adminEmail: adminCtx?.email,
+      adminUid: adminCtx?.uid
+    });
+  } catch (e) { /* best-effort */ }
+  return { ok: true, codes, catalog: RECHARGE_PACKS };
+}
+
+async function getRechargeCodes({ status, limit: lim = 200 } = {}) {
+  const { db } = getAdminServices();
+  const cap = Math.max(1, Math.min(Number(lim) || 200, 500));
+  let snap;
+  try {
+    snap = await db.collection('recharge_codes').orderBy('createdAt', 'desc').limit(cap).get();
+  } catch (e) {
+    snap = await db.collection('recharge_codes').limit(cap).get();
+  }
+  const codes = [];
+  snap.forEach((d) => {
+    const v = d.data() || {};
+    const st = v.status || 'unused';
+    if (status && status !== 'all' && st !== status) return;
+    codes.push({
+      id: d.id,
+      code: v.code || d.id,
+      packId: v.packId || null,
+      title: v.title || null,
+      credits: Number(v.credits) || 0,
+      creditPage: v.creditPage || null,
+      validityDays: Number(v.validityDays) || 30,
+      price: Number(v.price) || 0,
+      status: st,
+      createdAt: toISO(v.createdAt) || v.createdAtIso || null,
+      createdBy: v.createdBy || null,
+      usedBy: v.usedBy || null,
+      usedByEmail: v.usedByEmail || null,
+      usedAt: toISO(v.usedAt)
+    });
+  });
+  /* Stats sur TOUTE la collection (agrégat léger, sans lecture des docs) */
+  let stats = { total: 0, unused: 0, used: 0, valueUnused: 0, valueUsed: 0 };
+  try {
+    const allSnap = await db.collection('recharge_codes').get();
+    allSnap.forEach((d) => {
+      const v = d.data() || {};
+      const st = v.status || 'unused';
+      stats.total++;
+      if (st === 'used') { stats.used++; stats.valueUsed += Number(v.price) || 0; }
+      else { stats.unused++; stats.valueUnused += Number(v.price) || 0; }
+    });
+  } catch (e) { /* best-effort — stats approximatives sur la page */ }
+  return { codes, stats, catalog: RECHARGE_PACKS };
+}
+
+async function deleteRechargeCode({ id }, adminCtx) {
+  const { db } = getAdminServices();
+  if (!id) throw { status: 400, message: 'Identifiant du code manquant.' };
+  const ref = db.collection('recharge_codes').doc(String(id));
+  const snap = await ref.get();
+  if (!snap.exists) throw { status: 404, message: 'Code introuvable.' };
+  if ((snap.data() || {}).status === 'used') throw { status: 400, message: 'Ce code a déjà été utilisé — il ne peut pas être supprimé (traçabilité).' };
+  await ref.delete();
+  try {
+    await logAction({ action: 'recharge_code_deleted', target: String(id), adminEmail: adminCtx?.email, adminUid: adminCtx?.uid });
+  } catch (e) { /* best-effort */ }
+  return { ok: true };
+}
+
 module.exports = async function handler(request, response) {
   applyCors(request, response);
 
@@ -2436,6 +2805,14 @@ module.exports = async function handler(request, response) {
       case 'approveAmbassador': return response.status(200).json(await approveAmbassador(body, adminContext));
       case 'rejectAmbassador': return response.status(200).json(await rejectAmbassador(body, adminContext));
       case 'revokeAmbassador': return response.status(200).json(await revokeAmbassador(body, adminContext));
+
+      /* ✅ v9.4 — MARKETPLACE : packs de requêtes, demandes manuelles
+         (WhatsApp) et codes de rechargement (principe carte de crédit). */
+      case 'activateUserPack': return response.status(200).json(await activateUserPack(body, adminContext));
+      case 'rejectPackRequest': return response.status(200).json(await rejectPackRequest(body, adminContext));
+      case 'createRechargeCodes': return response.status(200).json(await createRechargeCodes(body, adminContext));
+      case 'getRechargeCodes': return response.status(200).json(await getRechargeCodes(body));
+      case 'deleteRechargeCode': return response.status(200).json(await deleteRechargeCode(body, adminContext));
 
       default:
         return jsonError(response, 400, `Action inconnue : "${action}"`);

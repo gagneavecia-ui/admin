@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
   <meta name="theme-color" content="#0A0A0A">
   <meta name="robots" content="noindex, nofollow">
-  <title>ARVEXA · Console</title>
+  <title>ARVEXA · Contrôle financier</title>
   <link rel="icon" href="icon.png" type="image/png">
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="manifest" href="manifest.json">
@@ -16,10 +16,16 @@
   <script src="modals.js" defer></script>
   <style>
     /* ══════════════════════════════════════════════════════════════
-       ARVEXA Console v3.1 (✅ v9.3) — design system IDENTIQUE au site
-       (arvexa-academy.vercel.app) : mêmes variables, mêmes polices,
-       même sidebar, même barre du haut, mêmes cartes. Aucun
-       backdrop-filter (anti ghosting Android, règle du site v9.0).
+       ARVEXA Console v4.0 — « CONTRÔLE FINANCIER » reconstruite de A
+       à Z (autorisation 100 % du propriétaire), design IDENTIQUE au
+       site arvexa-academy.vercel.app : mêmes variables, mêmes polices
+       (Playfair + Inter), même or #E0B84A, même forme de cartes.
+       NAVIGATION : barre de tâches du BAS (Contrôle · Abonnements ·
+       Marketplace · Ambassadeurs) + bouton MENU à droite qui ouvre
+       une petite fenêtre près du bouton (Finances, Élèves,
+       Notifications, Journal, Réglages, Déconnexion).
+       Aucun backdrop-filter (anti ghosting Android, règle site v9.0).
+       SÉCURITÉ : déconnexion auto après 30 min d'inactivité.
        ══════════════════════════════════════════════════════════════ */
     :root {
       --primary: #1A3A2A; --primary-dark: #0A1A12;
@@ -40,7 +46,7 @@
       --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
       --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.5);
       --radius: 16px; --radius-sm: 10px;
-      --sidebar-width: 280px; --header-height: 64px;
+      --header-height: 64px;
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
@@ -80,6 +86,7 @@
     .boot-ring::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; border: 2px solid rgba(212,175,55,.08); border-bottom-color: rgba(212,175,55,.45); animation: bootSpinRev 1.4s linear infinite; }
     .boot-word { font-family: 'Playfair Display', Georgia, serif; font-size: 22px; font-weight: 700; letter-spacing: 2px; color: #F5EFE0; }
     .boot-word em { color: #D4AF37; font-style: italic; }
+    .boot-sub { font-size: 11px; letter-spacing: 2.4px; text-transform: uppercase; color: #8A8A7A; }
     .boot-bar { width: 130px; height: 2px; border-radius: 2px; background: rgba(212,175,55,.14); overflow: hidden; position: relative; }
     .boot-bar::after { content: ''; position: absolute; inset: 0; width: 40%; background: #D4AF37; animation: bootBar 1.2s ease-in-out infinite; }
     @keyframes bootSpin { to { transform: rotate(360deg); } }
@@ -93,49 +100,11 @@
     .denied-box h1 { font-family: 'Playfair Display', serif; font-size: 24px; margin-bottom: 10px; }
     .denied-box p { color: var(--text-dim); font-size: 13.5px; margin-bottom: 22px; }
 
-    /* ── SHELL ── */
+    /* ── APP ── */
     #adminApp { display: none; min-height: 100vh; }
-    .sidebar {
-      position: fixed; left: -300px; top: 0; bottom: 0; width: var(--sidebar-width);
-      background: rgba(15, 15, 15, 0.99); border-right: 1px solid var(--card-border);
-      padding: 20px 16px calc(20px + var(--safe-bottom)); z-index: 120;
-      transition: left 0.3s cubic-bezier(0.25, 1, 0.5, 1);
-      display: flex; flex-direction: column; overflow-y: auto;
-    }
-    html[data-theme="light"] .sidebar { background: rgba(250, 247, 240, 0.99); }
-    .sidebar.open { left: 0; }
-    .sidebar-overlay { display: none; position: fixed; inset: 0; z-index: 110; background: rgba(0, 0, 0, 0.55); opacity: 0; transition: opacity 0.3s ease; }
-    .sidebar-overlay.active { display: block; opacity: 1; }
-    @media (min-width: 1024px) {
-      .sidebar { left: 0; }
-      .sidebar-overlay { display: none !important; }
-      .main-wrap { margin-left: var(--sidebar-width); }
-    }
-    .sidebar .logo {
-      font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700;
-      color: var(--text-light); margin-bottom: 6px; display: flex; align-items: center; gap: 9px;
-    }
-    .sidebar .logo .atome { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, var(--accent), var(--accent-bright)); display: flex; align-items: center; justify-content: center; color: #0A0A0A; font-size: 14px; }
-    .sidebar .logo em { color: var(--accent-bright); font-style: italic; }
-    .sidebar .logo-sub { font-size: 10px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--text-muted); margin: 0 0 22px 39px; }
-    .nav-group { font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--text-muted); margin: 14px 14px 6px; }
-    .nav { display: flex; flex-direction: column; gap: 2px; }
-    .nav button {
-      display: flex; align-items: center; gap: 11px; width: 100%;
-      padding: 10.5px 14px; border-radius: 10px; border: 1px solid transparent;
-      background: transparent; color: var(--text-dim); font-size: 13.5px; font-weight: 500;
-      cursor: pointer; transition: var(--transition-fast); text-align: left;
-    }
-    .nav button i { width: 20px; text-align: center; font-size: 14.5px; }
-    .nav button:hover { color: var(--text-light); background: var(--accent-dim); }
-    .nav button.active { color: var(--text-light); background: rgba(184, 134, 11, 0.1); border-color: rgba(184, 134, 11, 0.12); }
-    .nav button.active i { color: var(--accent-bright); }
-    .nav .nav-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-    .nav .nav-badge.hidden { display: none; }
-    .sidebar .nav-bottom { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border-soft); display: flex; flex-direction: column; gap: 2px; }
+    .main-wrap { min-height: 100vh; display: flex; flex-direction: column; }
 
     /* ── BARRE DU HAUT (identique au site) ── */
-    .main-wrap { min-height: 100vh; display: flex; flex-direction: column; }
     .header {
       position: sticky; top: 0; z-index: 90; flex-shrink: 0;
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -146,6 +115,20 @@
     }
     html[data-theme="light"] .header { background: rgba(250, 247, 240, 0.97); }
     .header-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand .atome {
+      width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--accent-bright), var(--accent));
+      display: flex; align-items: center; justify-content: center;
+      color: #0A0A0A; font-family: 'Playfair Display', serif; font-weight: 800; font-size: 16px;
+    }
+    .brand-txt { min-width: 0; }
+    .brand-name { font-family: 'Playfair Display', serif; font-size: 15px; font-weight: 700; white-space: nowrap; }
+    .brand-name em { color: var(--accent-bright); font-style: italic; }
+    .brand-sub { font-size: 9.5px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; }
+    .header-right { display: flex; align-items: center; gap: 8px; }
+    .session-chip { font-size: 11px; color: var(--text-dim); border: 1px solid var(--border-soft); border-radius: 999px; padding: 6px 11px; max-width: 170px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 640px) { .session-chip { display: none; } .brand-sub { display: none; } }
     .hbtn {
       width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0; cursor: pointer;
       border: 1px solid var(--border-soft); background: transparent; color: var(--text-dim);
@@ -155,17 +138,13 @@
     .hbtn:hover { border-color: rgba(184, 134, 11, 0.3); color: var(--text-light); }
     .hbtn .dot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--danger-light); display: none; }
     .hbtn .dot.show { display: block; }
-    .page-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
-    .page-title .t-ico { width: 30px; height: 30px; border-radius: 9px; background: var(--accent-dim); border: 1px solid rgba(184, 134, 11, 0.16); display: flex; align-items: center; justify-content: center; color: var(--accent-bright); font-size: 13px; flex-shrink: 0; }
-    .page-title h1 { font-family: 'Playfair Display', serif; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .header-right { display: flex; align-items: center; gap: 8px; }
-    .session-chip { font-size: 11px; color: var(--text-dim); border: 1px solid var(--border-soft); border-radius: 999px; padding: 6px 11px; max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     /* ── CONTENU ── */
-    .content { flex: 1; padding: 20px 16px calc(40px + var(--safe-bottom)); max-width: 1240px; width: 100%; margin: 0 auto; }
+    .content { flex: 1; padding: 20px 16px calc(112px + var(--safe-bottom)); max-width: 1240px; width: 100%; margin: 0 auto; }
     .view { display: none; }
     .view.active { display: block; animation: viewIn .3s ease; }
     @keyframes viewIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .view-sub { font-size: 12px; color: var(--text-dim); margin: -8px 0 16px; }
 
     .card { background: var(--bg-card); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; transition: var(--transition-fast); }
     .card:hover { border-color: var(--card-border-hover); }
@@ -185,7 +164,9 @@
     .kpi.red .k-num { color: var(--danger-light); }
     .kpi.blue .k-num { color: var(--info); }
 
-    /* ── BADGES / BOUTONS / FORMS ── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+
     .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3.5px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
     .b-gold { background: rgba(224, 184, 74, 0.12); color: var(--accent-bright); border: 1px solid rgba(224, 184, 74, 0.25); }
     .b-green { background: rgba(58, 182, 126, 0.12); color: var(--success-light); border: 1px solid rgba(58, 182, 126, 0.25); }
@@ -222,168 +203,274 @@
     html[data-theme="light"] .fld input, html[data-theme="light"] .fld select, html[data-theme="light"] .fld textarea { background: rgba(0, 0, 0, 0.025); }
     .fld input:focus, .fld select:focus, .fld textarea:focus { border-color: rgba(184, 134, 11, 0.45); background: rgba(184, 134, 11, 0.04); }
     .fld select option { background: #161616; color: var(--text-light); }
+    html[data-theme="light"] .fld select option { background: #fff; color: #1A1A1A; }
     .fld .hint { font-size: 10.5px; color: var(--text-muted); margin-top: 5px; }
 
-    /* ── TABLES ── */
     .tbl-wrap { overflow-x: auto; border: 1px solid var(--card-border); border-radius: 13px; -webkit-overflow-scrolling: touch; }
     table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 640px; }
-    .tbl th {
-      text-align: left; padding: 11px 13px; font-size: 10.5px; letter-spacing: 0.8px; text-transform: uppercase;
-      color: var(--text-muted); font-weight: 700; border-bottom: 1px solid var(--card-border);
-      background: rgba(255, 255, 255, 0.02); white-space: nowrap;
-    }
-    html[data-theme="light"] .tbl th { background: rgba(0, 0, 0, 0.02); }
-    .tbl td { padding: 11px 13px; border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
-    .tbl tr:last-child td { border-bottom: none; }
-    .tbl tr:hover td { background: rgba(184, 134, 11, 0.03); }
-    .tbl .u-name { font-weight: 600; white-space: nowrap; }
-    .tbl .u-mail { color: var(--text-dim); font-size: 11.5px; }
-    .tbl .mono { font-family: ui-monospace, monospace; font-size: 11.5px; }
-    .tbl .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    table.tbl th { text-align: left; padding: 10px 12px; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-muted); border-bottom: 1px solid var(--card-border); white-space: nowrap; }
+    table.tbl td { padding: 10px 12px; border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
+    table.tbl tr:last-child td { border-bottom: none; }
+    table.tbl tbody tr:hover { background: rgba(184, 134, 11, 0.03); }
+    .u-name { font-weight: 600; font-size: 12.5px; }
+    .u-mail { font-size: 11px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+    .mono { font-family: 'Courier New', monospace; letter-spacing: 0.5px; }
+    .mono-price { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+    td.actions { white-space: nowrap; }
+    td.actions .btn { margin-right: 4px; }
+    .count { font-size: 11.5px; color: var(--text-muted); margin-left: auto; white-space: nowrap; }
 
-    .empty { text-align: center; padding: 34px 18px; color: var(--text-muted); font-size: 12.5px; }
-    .empty i { font-size: 26px; color: var(--text-muted); opacity: 0.5; display: block; margin-bottom: 10px; }
-
-    .toolbar { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 13px; align-items: center; }
-    .toolbar input[type="text"], .toolbar input[type="search"] {
-      flex: 1; min-width: 180px; padding: 9.5px 13px; border-radius: 11px; font-size: 12.5px;
-      background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border-soft); color: var(--text-light); outline: none;
+    .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .toolbar input, .toolbar select {
+      padding: 10px 13px; border-radius: 11px; font-size: 12.5px;
+      background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border-soft);
+      color: var(--text-light); outline: none;
     }
-    .toolbar select { padding: 9.5px 12px; border-radius: 11px; font-size: 12.5px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-soft); color: var(--text-light); outline: none; }
+    html[data-theme="light"] .toolbar input, html[data-theme="light"] .toolbar select { background: rgba(0,0,0,.025); }
+    .toolbar input { flex: 1; min-width: 180px; }
     .toolbar select option { background: #161616; color: var(--text-light); }
-    .toolbar .count { font-size: 11.5px; color: var(--text-dim); white-space: nowrap; }
+    html[data-theme="light"] .toolbar select option { background: #fff; color: #1A1A1A; }
 
-    /* ── TOASTS + BANNIÈRES LIVE ── */
-    #toasts { position: fixed; bottom: calc(18px + var(--safe-bottom)); left: 50%; transform: translateX(-50%); z-index: 21000; display: flex; flex-direction: column; gap: 8px; align-items: center; width: max-content; max-width: 92vw; }
-    .toast { display: flex; align-items: center; gap: 9px; background: rgba(18, 18, 18, 0.97); border: 1px solid rgba(184, 134, 11, 0.25); color: var(--text-light); padding: 11px 16px; border-radius: 12px; font-size: 12.5px; box-shadow: var(--shadow); transition: all .25s ease; max-width: 92vw; }
-    .toast.success i { color: var(--success-light); } .toast.error i { color: var(--danger-light); } .toast.info i { color: var(--accent-bright); }
-    .live-notif-banner {
-      position: fixed; top: calc(14px + var(--safe-top)); right: 14px; z-index: 20500;
-      display: flex; align-items: center; gap: 11px; max-width: 360px;
-      background: rgba(18, 18, 18, 0.98); border: 1px solid rgba(224, 184, 74, 0.4);
-      border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow-lg);
-      transform: translateX(120%); transition: transform .35s cubic-bezier(.25,1,.5,1);
-    }
-    .live-notif-banner.show { transform: none; }
-    .live-notif-icon { width: 38px; height: 38px; border-radius: 11px; background: rgba(224, 184, 74, 0.12); display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
-    .live-notif-title { font-size: 12.5px; font-weight: 700; color: var(--accent-bright); }
-    .live-notif-body { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
-    .live-notif-action { margin-left: 4px; background: linear-gradient(135deg, var(--accent), var(--accent-bright)); color: #0A0A0A; border: none; border-radius: 9px; padding: 7px 12px; font-size: 11.5px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
-    .live-notif-close { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; }
+    .empty { padding: 26px 14px; text-align: center; color: var(--text-dim); font-size: 12.5px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .empty i { font-size: 26px; color: var(--text-muted); }
+    .skeleton { padding: 30px 14px; text-align: center; color: var(--text-dim); font-size: 12.5px; }
+    .spin { animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* ── MODALE (compatible modals.js : .modal-back) ── */
-    .modal-back {
-      position: fixed; inset: 0; z-index: 15000; background: rgba(0, 0, 0, 0.6);
-      display: none; align-items: flex-end; justify-content: center;
-    }
-    @media (min-width: 640px) { .modal-back { align-items: center; } }
-    .modal-back.open { display: flex; }
-    .modal-panel {
-      width: 100%; max-width: 640px; max-height: 88vh; overflow-y: auto;
-      background: #141414; border: 1px solid rgba(184, 134, 11, 0.2); border-radius: 20px 20px 0 0;
-      padding: 18px 20px calc(22px + var(--safe-bottom)); position: relative;
-    }
-    @media (min-width: 640px) { .modal-panel { border-radius: 20px; padding-bottom: 22px; } }
-    html[data-theme="light"] .modal-panel { background: #FFFFFF; }
-    .modal-handle { width: 44px; height: 4px; border-radius: 4px; background: rgba(184, 134, 11, 0.3); margin: 0 auto 14px; }
-    .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
-    .modal-title { font-family: 'Playfair Display', serif; font-size: 17px; font-weight: 700; }
-    .modal-close { width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--border-soft); background: transparent; color: var(--text-dim); cursor: pointer; display: flex; align-items: center; justify-content: center; }
-    .sec-title { font-size: 11px; letter-spacing: 1.3px; text-transform: uppercase; color: var(--accent); font-weight: 700; margin: 16px 0 9px; }
-    .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 12.5px; }
-    .kv dt { color: var(--text-muted); white-space: nowrap; }
-    .kv dd { color: var(--text-light); text-align: right; word-break: break-word; font-weight: 500; }
-    .mini-bar { height: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
-    .mini-bar > div { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-bright)); }
-    .chart-box { position: relative; height: 240px; }
-    .chart-box.tall { height: 300px; }
-
-    .health { display: flex; align-items: center; gap: 11px; padding: 12px 14px; border-radius: 13px; font-size: 12.5px; margin-bottom: 16px; border: 1px solid; }
-    .health.ok { background: rgba(58, 182, 126, 0.08); border-color: rgba(58, 182, 126, 0.25); color: var(--success-light); }
+    .health { display: flex; align-items: center; gap: 10px; padding: 11px 15px; border-radius: 12px; font-size: 12px; margin-bottom: 16px; border: 1px solid; }
+    .health.ok { background: rgba(58, 182, 126, 0.08); border-color: rgba(58, 182, 126, 0.3); color: var(--success-light); }
     .health.warn { background: rgba(212, 160, 23, 0.08); border-color: rgba(212, 160, 23, 0.3); color: var(--warning); }
     .health.dead { background: rgba(224, 122, 95, 0.08); border-color: rgba(224, 122, 95, 0.3); color: var(--danger-light); }
 
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
-    .spin { display: inline-block; animation: spin 0.9s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .skeleton { color: var(--text-muted); font-size: 12px; padding: 20px; text-align: center; }
-    .mono-price { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--success-light); }
-    @media print { .sidebar, .header, #toasts { display: none !important; } .main-wrap { margin: 0 !important; } }
+    .chart-box { position: relative; height: 230px; }
+    .mini-bar { height: 8px; border-radius: 6px; background: var(--border-soft); overflow: hidden; }
+    .mini-bar > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-bright)); border-radius: 6px; }
+
+    .kv { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; font-size: 12.5px; }
+    .kv dt { color: var(--text-muted); }
+    .kv dd { text-align: right; }
+
+    .sec-title { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-muted); margin: 18px 0 9px; }
+
+    /* ── MODALES (compatibles modals.js : drag-to-close) ── */
+    .modal-back { display: none; position: fixed; inset: 0; z-index: 150; background: rgba(0, 0, 0, 0.6); align-items: flex-end; justify-content: center; }
+    html[data-theme="light"] .modal-back { background: rgba(0, 0, 0, 0.35); }
+    .modal-back.open { display: flex; }
+    .modal-panel {
+      background: var(--bg-surface); border: 1px solid var(--card-border); border-bottom: none;
+      border-radius: 22px 22px 0 0; padding: 14px 20px calc(22px + var(--safe-bottom));
+      width: 100%; max-width: 560px; max-height: 86vh; overflow-y: auto;
+      animation: sheetUp .3s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+    @keyframes sheetUp { from { transform: translateY(60px); opacity: 0; } to { transform: none; opacity: 1; } }
+    @media (min-width: 720px) {
+      .modal-back { align-items: center; }
+      .modal-panel { border-radius: 18px; border-bottom: 1px solid var(--card-border); padding-bottom: 22px; animation: popCenter .25s ease; }
+      @keyframes popCenter { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+    }
+    .modal-handle { width: 44px; height: 4px; border-radius: 4px; background: var(--border-soft); margin: 0 auto 14px; }
+    @media (min-width: 720px) { .modal-handle { display: none; } }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .modal-title { font-family: 'Playfair Display', serif; font-size: 18px; font-weight: 700; }
+    .modal-close { width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--border-soft); background: transparent; color: var(--text-dim); cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+    .modal-close:hover { color: var(--text-light); }
+
+    /* ── TOASTS ── */
+    #toasts { position: fixed; top: calc(14px + var(--safe-top)); right: 14px; z-index: 300; display: flex; flex-direction: column; gap: 8px; max-width: min(92vw, 380px); }
+    .toast {
+      display: flex; align-items: center; gap: 10px; padding: 12px 15px;
+      border-radius: 13px; background: rgba(20, 20, 20, 0.97); border: 1px solid var(--card-border);
+      font-size: 12.5px; box-shadow: var(--shadow); transition: opacity 0.25s ease;
+    }
+    html[data-theme="light"] .toast { background: rgba(255, 255, 255, 0.97); }
+    .toast.success i { color: var(--success-light); }
+    .toast.error i { color: var(--danger-light); }
+    .toast.info i { color: var(--info); }
+
+    /* ── BANNIÈRES LIVE ── */
+    .live-notif-banner {
+      position: fixed; top: calc(14px + var(--safe-top)); left: 50%; transform: translate(-50%, -16px);
+      z-index: 280; display: flex; align-items: center; gap: 12px;
+      width: min(94vw, 430px); padding: 13px 15px; border-radius: 15px;
+      background: rgba(20, 20, 20, 0.98); border: 1px solid rgba(184, 134, 11, 0.3);
+      box-shadow: var(--shadow-lg); opacity: 0; transition: all 0.3s ease;
+    }
+    html[data-theme="light"] .live-notif-banner { background: rgba(255, 255, 255, 0.98); }
+    .live-notif-banner.show { opacity: 1; transform: translate(-50%, 0); }
+    .live-notif-icon { font-size: 21px; flex-shrink: 0; }
+    .live-notif-title { font-weight: 700; font-size: 13px; }
+    .live-notif-body { font-size: 11.5px; color: var(--text-dim); }
+    .live-notif-action { margin-left: auto; flex-shrink: 0; background: linear-gradient(135deg, var(--accent), var(--accent-bright)); color: #0A0A0A; border: none; border-radius: 9px; padding: 7px 13px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+    .live-notif-close { flex-shrink: 0; background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 14px; padding: 4px; }
+
+    /* ════════════════════════════════════════════════════════════
+       ✅ v4.0 — BARRE DE TÂCHES DU BAS (navigation très propre)
+       4 onglets principaux + bouton MENU tout à droite qui ouvre
+       une petite fenêtre collée au bouton (autres pages).
+       ════════════════════════════════════════════════════════════ */
+    .taskbar {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: calc(10px + var(--safe-bottom));
+      z-index: 95;
+      display: flex; align-items: stretch; gap: 3px;
+      background: rgba(15, 15, 15, 0.99);
+      border: 1px solid rgba(184, 134, 11, 0.18);
+      border-radius: 19px;
+      padding: 7px;
+      box-shadow: 0 14px 44px rgba(0, 0, 0, 0.55);
+      max-width: calc(100vw - 20px);
+    }
+    html[data-theme="light"] .taskbar { background: rgba(255, 255, 255, 0.99); box-shadow: 0 14px 40px rgba(122, 90, 8, 0.22); }
+    .tb-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      min-width: 64px; padding: 8px 8px 7px; border-radius: 13px;
+      border: none; background: transparent; color: var(--text-dim);
+      font-size: 9.6px; font-weight: 600; letter-spacing: 0.2px;
+      cursor: pointer; transition: var(--transition-fast); position: relative;
+    }
+    .tb-btn i { font-size: 16.5px; }
+    .tb-btn:hover { color: var(--text-light); }
+    .tb-btn.active { color: var(--accent-bright); background: rgba(184, 134, 11, 0.13); }
+    .tb-btn .tb-badge {
+      position: absolute; top: 3px; right: 8px;
+      min-width: 17px; height: 17px; padding: 0 5px;
+      border-radius: 999px; background: var(--danger-light); color: #fff;
+      font-size: 10px; font-weight: 800; line-height: 17px; text-align: center;
+      display: none;
+    }
+    .tb-btn .tb-badge.show { display: block; }
+    .tb-sep { width: 1px; background: var(--border-soft); margin: 6px 2px; flex-shrink: 0; }
+    .tb-menu-btn { color: var(--text-light); }
+    .tb-menu-btn.open { background: rgba(184, 134, 11, 0.18); color: var(--accent-bright); }
+
+    /* ── PETITE FENÊTRE MENU (près du bouton, en bas à droite) ── */
+    .menu-pop {
+      position: fixed; right: 12px; z-index: 96;
+      bottom: calc(86px + var(--safe-bottom));
+      min-width: 232px;
+      background: rgba(15, 15, 15, 0.99);
+      border: 1px solid rgba(184, 134, 11, 0.22);
+      border-radius: 17px;
+      padding: 8px;
+      display: none;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+    }
+    html[data-theme="light"] .menu-pop { background: rgba(255, 255, 255, 0.99); }
+    .menu-pop.open { display: block; animation: popIn .18s ease; }
+    @keyframes popIn { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+    .menu-pop-head { font-size: 9.5px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--text-muted); padding: 7px 13px 5px; }
+    .menu-pop button {
+      display: flex; align-items: center; gap: 11px; width: 100%;
+      padding: 11px 13px; border-radius: 11px; border: none; background: transparent;
+      color: var(--text-dim); font-size: 13px; font-weight: 500;
+      cursor: pointer; text-align: left; transition: var(--transition-fast);
+    }
+    .menu-pop button i { width: 20px; text-align: center; color: var(--accent); font-size: 14px; }
+    .menu-pop button:hover { background: var(--accent-dim); color: var(--text-light); }
+    .menu-pop button.active { color: var(--accent-bright); background: rgba(184, 134, 11, 0.1); }
+    .menu-pop .mp-sep { height: 1px; background: var(--border-soft); margin: 6px 8px; }
+    .menu-pop button.mp-logout i { color: var(--danger-light); }
+    .menu-pop button.mp-logout:hover { background: rgba(224, 122, 95, 0.08); }
+
+    /* ── CODES DE RECHARGEMENT ── */
+    .code-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+    .code-card {
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(224, 184, 74, 0.05); border: 1px solid rgba(224, 184, 74, 0.22);
+      border-radius: 13px; padding: 12px 13px;
+    }
+    .code-card .cc-code { font-family: 'Courier New', monospace; font-weight: 800; font-size: 15.5px; letter-spacing: 1.6px; color: var(--accent-bright); flex: 1; }
+    .code-card .cc-meta { font-size: 10px; color: var(--text-dim); }
+    .icon-btn-sm { width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--border-soft); background: transparent; color: var(--text-dim); cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; transition: var(--transition-fast); flex-shrink: 0; }
+    .icon-btn-sm:hover { color: var(--accent-bright); border-color: rgba(184, 134, 11, 0.35); }
+    .icon-btn-sm.del:hover { color: var(--danger-light); border-color: rgba(224, 122, 95, 0.4); }
+
+    @media (min-width: 720px) {
+      .content { padding-left: 24px; padding-right: 24px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
   </style>
 </head>
 <body>
 
-  <!-- ÉCRAN DE DÉMARRAGE -->
   <div id="bootScreen">
     <div class="boot-inner">
       <div class="boot-ring"></div>
-      <div class="boot-word">ARVEXA<em>.</em></div>
+      <div class="boot-word">ARVEXA <em>Admin</em></div>
+      <div class="boot-sub">Contrôle financier</div>
       <div class="boot-bar"></div>
     </div>
   </div>
 
-  <!-- REFUS D'ACCÈS -->
   <div id="accessDenied">
     <div class="denied-box">
-      <i class="fas fa-lock"></i>
-      <h1>Accès réservé</h1>
-      <p>Cette console est réservée à l'équipe ARVEXA. Ton compte n'a pas les droits administrateur.</p>
-      <button class="btn" onclick="window.__adminLogout()">Se déconnecter</button>
+      <i class="fas fa-triangle-exclamation"></i>
+      <h1>Accès refusé</h1>
+      <p>Ce compte n'est pas administrateur. La console est réservée au propriétaire.</p>
+      <button class="btn" onclick="window.__adminLogout()"><i class="fas fa-right-from-bracket"></i> Utiliser un autre compte</button>
     </div>
   </div>
 
-  <!-- APPLICATION -->
   <div id="adminApp">
-    <div class="sidebar-overlay" id="sidebarOverlay"></div>
-    <aside class="sidebar" id="sidebar">
-      <div class="logo"><span class="atome"><i class="fas fa-graduation-cap"></i></span>ARVEXA<em>.</em></div>
-      <div class="logo-sub">Console admin</div>
-      <div class="nav-group">Pilotage</div>
-      <nav class="nav" id="navMain"></nav>
-      <div class="nav-group">Suivi</div>
-      <nav class="nav" id="navTrack"></nav>
-      <div class="nav-group">Outils</div>
-      <nav class="nav" id="navTools"></nav>
-      <div class="nav-bottom">
-        <nav class="nav">
-          <button id="themeBtn"><i class="fas fa-moon" id="themeIcon"></i> Thème</button>
-          <button id="logoutBtn"><i class="fas fa-right-from-bracket"></i> Déconnexion</button>
-        </nav>
-      </div>
-    </aside>
-
     <div class="main-wrap">
+
       <header class="header">
         <div class="header-left">
-          <button class="hbtn" id="menuBtn" aria-label="Menu"><i class="fas fa-bars"></i></button>
-          <div class="page-title">
-            <span class="t-ico" id="viewIco"><i class="fas fa-gauge-high"></i></span>
-            <h1 id="viewTitle">Tableau de bord</h1>
+          <div class="brand">
+            <div class="atome">A</div>
+            <div class="brand-txt">
+              <div class="brand-name">ARVEXA <em>Admin</em></div>
+              <div class="brand-sub">Contrôle financier</div>
+            </div>
           </div>
         </div>
         <div class="header-right">
           <span class="session-chip" id="sessionEmail">…</span>
           <button class="hbtn" id="bellBtn" aria-label="Notifications"><i class="fas fa-bell"></i><span class="dot" id="bellDot"></span></button>
+          <button class="hbtn" id="themeBtn" aria-label="Thème"><i class="fas fa-moon" id="themeIcon"></i></button>
           <button class="hbtn" id="refreshBtn" aria-label="Rafraîchir"><i class="fas fa-rotate" id="refreshIco"></i></button>
         </div>
       </header>
+
       <main class="content">
-        <section class="view active" id="view-dashboard"></section>
-        <section class="view" id="view-users"></section>
+        <section class="view active" id="view-controle"></section>
         <section class="view" id="view-subs"></section>
+        <section class="view" id="view-marketplace"></section>
         <section class="view" id="view-ambassadeurs"></section>
+        <section class="view" id="view-users"></section>
         <section class="view" id="view-finance"></section>
-        <section class="view" id="view-analytics"></section>
-        <section class="view" id="view-moderation"></section>
         <section class="view" id="view-notifications"></section>
-        <section class="view" id="view-promo"></section>
-        <section class="view" id="view-avis"></section>
-        <section class="view" id="view-resets"></section>
         <section class="view" id="view-logs"></section>
         <section class="view" id="view-settings"></section>
       </main>
     </div>
+  </div>
+
+  <!-- ═══ BARRE DE TÂCHES DU BAS ═══ -->
+  <nav class="taskbar" id="taskbar" aria-label="Navigation principale">
+    <button class="tb-btn" data-view="controle"><i class="fas fa-sack-dollar"></i>Contrôle</button>
+    <button class="tb-btn" data-view="subs"><i class="fas fa-crown"></i>Abonnements<span class="tb-badge" id="tbSubBadge">0</span></button>
+    <button class="tb-btn" data-view="marketplace"><i class="fas fa-store"></i>Marketplace<span class="tb-badge" id="tbPackBadge">0</span></button>
+    <button class="tb-btn" data-view="ambassadeurs"><i class="fas fa-user-astronaut"></i>Ambassadeurs<span class="tb-badge" id="tbAmbBadge">0</span></button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn tb-menu-btn" id="menuBtn" aria-label="Autres pages"><i class="fas fa-bars" id="menuBtnIco"></i>Menu</button>
+  </nav>
+
+  <!-- ═══ PETITE FENÊTRE MENU (ouvre près du bouton) ═══ -->
+  <div class="menu-pop" id="menuPop" role="menu" aria-label="Autres pages">
+    <div class="menu-pop-head">Autres pages</div>
+    <button data-view="finance"><i class="fas fa-chart-pie"></i> Finances</button>
+    <button data-view="users"><i class="fas fa-users"></i> Élèves</button>
+    <button data-view="notifications"><i class="fas fa-bell"></i> Notifications</button>
+    <button data-view="logs"><i class="fas fa-clipboard-list"></i> Journal</button>
+    <button data-view="settings"><i class="fas fa-gear"></i> Réglages</button>
+    <div class="mp-sep"></div>
+    <button class="mp-logout" id="mpLogout"><i class="fas fa-right-from-bracket"></i> Déconnexion</button>
   </div>
 
   <div id="toasts"></div>
@@ -391,8 +478,8 @@
 
   <script type="module">
 // ══════════════════════════════════════════════════════════════════
-// ARVEXA Console v3.1 — reconstruite de A à Z, design identique au
-// site. Toutes les données passent par /api/admin (Firebase Admin).
+// ARVEXA Console v4.0 — CONTRÔLE FINANCIER (reconstruite de A à Z).
+// Tout passe par /api/admin (SDK Firebase admin, côté serveur).
 // ══════════════════════════════════════════════════════════════════
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-app.js";
 import {
@@ -421,16 +508,33 @@ try { await setPersistence(auth, browserLocalPersistence); } catch (e) {}
 // ── ÉTAT ──
 const state = {
   user: null, userData: null,
-  users: [], purchases: [], avis: [], logs: [], banned: [], promos: [],
+  users: [], purchases: [], logs: [], banned: [],
   ambApplications: [], ambassadors: [],
-  notifHistory: [], analytics: null, health: null, retention: null,
-  dashboard: null,
-  currentView: 'dashboard',
+  notifHistory: [], codes: [], codeStats: null, packCatalog: {},
+  health: null, dashboard: null,
+  currentView: 'controle',
   userFilters: { q: '', role: 'all', premium: 'all' },
   subFilter: 'pending',
+  codeFilter: 'all',
   charts: {},
-  pendingCount: 0
+  pendingCount: 0, packPendingCount: 0, ambPendingCount: 0
 };
+
+/* ✅ v4.0 — CATALOGUE DES REQUÊTES (miroir serveur RECHARGE_PACKS) :
+   le champ de saisie de la Marketplace propose TOUTES les types de
+   requêtes qui existent actuellement — Résumé, Examen, Flash Cards. */
+const PACKS = [
+  { id: 'resume-1',  title: 'Résumé · 1 requête',     credits: 1,  price: 300,  page: 'resume' },
+  { id: 'resume-5',  title: 'Résumé · 5 requêtes',    credits: 5,  price: 700,  page: 'resume' },
+  { id: 'resume-12', title: 'Résumé · 12 requêtes',   credits: 12, price: 1500, page: 'resume' },
+  { id: 'exam-1',    title: 'Examen · 1 requête',     credits: 1,  price: 350,  page: 'exam' },
+  { id: 'exam-5',    title: 'Examen · 5 requêtes',    credits: 5,  price: 750,  page: 'exam' },
+  { id: 'exam-10',   title: 'Examen · 10 requêtes',   credits: 10, price: 1500, page: 'exam' },
+  { id: 'flash-1',   title: 'Flash Cards · 1 requête',  credits: 1,  price: 200,  page: 'flash' },
+  { id: 'flash-5',   title: 'Flash Cards · 5 requêtes', credits: 5,  price: 500,  page: 'flash' },
+  { id: 'flash-12',  title: 'Flash Cards · 12 requêtes', credits: 12, price: 1000, page: 'flash' }
+];
+const PRICES = { monthly: 3000, annual: 18000 };
 
 // ── HELPERS ──
 const $ = (id) => document.getElementById(id);
@@ -451,19 +555,25 @@ const fmtDT = (v) => { const d = toDate(v); return d ? d.toLocaleDateString('fr-
 const relDays = (v) => { const d = toDate(v); if (!d) return null; return Math.max(0, Math.round((Date.now() - d.getTime()) / 86400000)); };
 const relTxt = (v) => { const n = relDays(v); if (n === null) return '—'; if (n === 0) return "aujourd'hui"; if (n === 1) return 'hier'; return 'il y a ' + n + ' j'; };
 const fmtMin = (s) => { const m = Math.round(Number(s) / 60); if (!m) return '0 min'; if (m < 60) return m + ' min'; return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
-const initials = (u) => ((u.firstName || '') + ' ' + (u.lastName || '')).trim() || (u.email || '?').slice(0, 2);
 const fullName = (u) => [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email || 'Utilisateur';
 const planLabel = (p) => p === 'annual' ? 'Annuel' : (p === 'monthly' ? 'Mensuel' : '—');
-const METHOD_LABELS = { mynita: 'Mynita', wave: 'Wave', amanata: 'Amanata', cash: 'Espèces', other: 'Autre', manuel: 'Manuel' };
-const METHOD_EMOJI = { mynita: '🟠', wave: '🔵', amanata: '🟢', cash: '💵', other: '💳', manuel: '💬' };
+const METHOD_LABELS = { mynita: 'Mynita', wave: 'Wave', amanata: 'Amanata', cash: 'Espèces', other: 'Autre', manuel: 'Manuel', whatsapp: 'WhatsApp', code: 'Code' };
+const METHOD_EMOJI = { mynita: '🟠', wave: '🔵', amanata: '🟢', cash: '💵', other: '💳', manuel: '💬', whatsapp: '💬', code: '🎫' };
 
-/* ✅ v9.3 — helpers « demande en attente » : la demande manuelle
-   (WhatsApp) fait foi tant que le serveur n'a pas écrit les champs
-   officiels (verrouillés par les règles Firestore). */
+function isPremiumActive(u) {
+  const end = toDate(u?.subscriptionEndDate);
+  return Boolean(u?.premium || u?.isUnlocked) && (!end || end.getTime() > Date.now());
+}
+/* ✅ « demande en attente » : la demande manuelle (WhatsApp) fait foi
+   tant que le serveur n'a pas écrit les champs officiels. */
 function isPendingUser(u) {
   if (!u) return false;
   if (u.subscriptionStatus === 'pending') return true;
   const m = u.manualPaymentRequest;
+  return !!(m && (m.status === 'pending' || !m.status));
+}
+function hasPackPending(u) {
+  const m = u && u.manualPackRequest;
   return !!(m && (m.status === 'pending' || !m.status));
 }
 function uPlan(u) {
@@ -478,6 +588,11 @@ function uPrice(u) {
 }
 function uWhatsapp(u) {
   return (u && (u.whatsapp || u.phone || u.subscriptionWhatsapp || (u.manualPaymentRequest && u.manualPaymentRequest.whatsapp))) || null;
+}
+function waLink(phone, text) {
+  const num = String(phone || '').replace(/[^0-9]/g, '');
+  const q = text ? `?text=${encodeURIComponent(text)}` : '';
+  return num ? `https://wa.me/${num}${q}` : `https://wa.me/${q.replace('?text=', '?text=')}`;
 }
 
 // ── API ──
@@ -552,71 +667,78 @@ function confirmBox(title, text, okLabel = 'Confirmer', danger = false) {
   });
 }
 
-// ── NAVIGATION ──
-/* ✅ v9.3 — CONSOLE ALLÉGÉE (demande du propriétaire) : on garde ce qui
-   PILOTE le site et ce qui suit les STATISTIQUES, les FINANCES et la
-   PROGRESSION des élèves de A à Z.
-   · « Achats manuels » (formulaire montant+forfait) → SUPPRIMÉ : le
-     principe d'avant est rétabli — la demande de l'élève arrive d'elle-
-     même dans Abonnements (et l'achat est archivé automatiquement à
-     l'activation). L'historique des transactions vit dans Finances.
-   · « Premium » (liste redondante) → SUPPRIMÉ : les filtres Élèves et
-     Abonnements couvrent tout ; le KPI « expirent < 7 j » a déménagé
-     dans Finances.
-   · « Rétention » → fusionnée dans Analytique (une seule page stats).
-   · « Ambassadeurs » → NOUVEAU : accepter/refuser les candidatures. */
-const NAV = [
-  { group: 'main', items: [
-    { id: 'dashboard', ico: 'fa-gauge-high', label: 'Tableau de bord' },
-    { id: 'users', ico: 'fa-users', label: 'Élèves' },
-    { id: 'subs', ico: 'fa-crown', label: 'Abonnements', badge: () => state.pendingCount },
-    { id: 'ambassadeurs', ico: 'fa-user-astronaut', label: 'Ambassadeurs', badge: () => state.ambPendingCount || 0 },
-    { id: 'finance', ico: 'fa-sack-dollar', label: 'Finances' }
-  ]},
-  { group: 'track', items: [
-    { id: 'analytics', ico: 'fa-chart-line', label: 'Analytique' },
-    { id: 'logs', ico: 'fa-clipboard-list', label: 'Journal' }
-  ]},
-  { group: 'tools', items: [
-    { id: 'notifications', ico: 'fa-bell', label: 'Notifications' },
-    { id: 'promo', ico: 'fa-ticket', label: 'Codes promo' },
-    { id: 'moderation', ico: 'fa-shield-halved', label: 'Modération' },
-    { id: 'avis', ico: 'fa-comment-dots', label: 'Avis' },
-    { id: 'resets', ico: 'fa-key', label: 'Codes reset' },
-    { id: 'settings', ico: 'fa-gear', label: 'Réglages' }
-  ]}
-];
-function buildNav() {
-  const render = (el, items) => {
-    el.innerHTML = items.map((it) =>
-      `<button data-view="${it.id}" class="${it.id === state.currentView ? 'active' : ''}">
-        <i class="fas ${it.ico}"></i> ${esc(it.label)}
-        ${it.badge ? `<span class="nav-badge ${it.badge() > 0 ? '' : 'hidden'}" data-badge="${it.id}">${it.badge()}</span>` : ''}
-      </button>`).join('');
+// ── NAVIGATION : BARRE DE TÂCHES + PETITE FENÊTRE MENU ──
+const TASKBAR_VIEWS = ['controle', 'subs', 'marketplace', 'ambassadeurs'];
+const MENU_VIEWS = ['finance', 'users', 'notifications', 'logs', 'settings'];
+const VIEW_META = {
+  controle:    { ico: 'fa-sack-dollar',    label: 'Contrôle financier' },
+  subs:        { ico: 'fa-crown',          label: 'Abonnements' },
+  marketplace: { ico: 'fa-store',          label: 'Marketplace · requêtes' },
+  ambassadeurs:{ ico: 'fa-user-astronaut', label: 'Ambassadeurs' },
+  finance:     { ico: 'fa-chart-pie',      label: 'Finances' },
+  users:       { ico: 'fa-users',          label: 'Élèves' },
+  notifications: { ico: 'fa-bell',         label: 'Notifications' },
+  logs:        { ico: 'fa-clipboard-list', label: 'Journal' },
+  settings:    { ico: 'fa-gear',           label: 'Réglages' }
+};
+function openMenuPop() { $('menuPop').classList.add('open'); $('menuBtn').classList.add('open'); }
+function closeMenuPop() { $('menuPop').classList.remove('open'); $('menuBtn').classList.remove('open'); }
+$('menuBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  $('menuPop').classList.contains('open') ? closeMenuPop() : openMenuPop();
+});
+document.addEventListener('click', (e) => {
+  if (!$('menuPop').classList.contains('open')) return;
+  if (e.target.closest('#menuPop') || e.target.closest('#menuBtn')) return;
+  closeMenuPop();
+});
+document.querySelectorAll('[data-view]').forEach((b) => {
+  b.addEventListener('click', () => { setView(b.dataset.view); closeMenuPop(); });
+});
+$('mpLogout').addEventListener('click', () => window.__adminLogout());
+
+function refreshBadges() {
+  const set = (id, n) => {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = n > 99 ? '99+' : String(n);
+    el.classList.toggle('show', n > 0);
   };
-  NAV.forEach((g) => render($('nav' + g.group.charAt(0).toUpperCase() + g.group.slice(1)), g.items));
-  document.querySelectorAll('.nav button[data-view]').forEach((b) => {
-    b.addEventListener('click', () => { setView(b.dataset.view); closeSidebar(); });
-  });
+  set('tbSubBadge', state.pendingCount);
+  set('tbPackBadge', state.packPendingCount);
+  set('tbAmbBadge', state.ambPendingCount);
 }
+
 function setView(id) {
   state.currentView = id;
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + id));
-  document.querySelectorAll('.nav button[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === id));
-  const item = NAV.flatMap((g) => g.items).find((i) => i.id === id);
-  $('viewTitle').textContent = item ? item.label : id;
-  $('viewIco').innerHTML = `<i class="fas ${item ? item.ico : 'fa-gauge-high'}"></i>`;
+  document.querySelectorAll('.taskbar .tb-btn[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === id));
+  document.querySelectorAll('.menu-pop button[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === id));
   try { window.scrollTo({ top: 0 }); } catch (e) {}
   loadView(id).catch((e) => { toast(e.message || 'Erreur de chargement', 'error'); console.error(e); });
 }
+async function loadView(id) {
+  switch (id) {
+    case 'controle': return loadControle();
+    case 'subs': return loadSubs();
+    case 'marketplace': return loadMarketplace();
+    case 'ambassadeurs': return loadAmbassadeurs();
+    case 'users': return loadUsers();
+    case 'finance': return loadFinance();
+    case 'notifications': return loadNotifications();
+    case 'logs': return loadLogs();
+    case 'settings': return loadSettings();
+  }
+}
+let _reloadTimer = null;
+function debouncedReload() {
+  if (_reloadTimer) clearTimeout(_reloadTimer);
+  _reloadTimer = setTimeout(async () => {
+    try { await loadView(state.currentView); } catch (e) {}
+  }, 2500);
+}
 
-// ── SIDEBAR MOBILE ──
-const openSidebar = () => { $('sidebar').classList.add('open'); $('sidebarOverlay').classList.add('active'); };
-const closeSidebar = () => { $('sidebar').classList.remove('open'); $('sidebarOverlay').classList.remove('active'); };
-$('menuBtn').addEventListener('click', () => $('sidebar').classList.contains('open') ? closeSidebar() : openSidebar());
-$('sidebarOverlay').addEventListener('click', closeSidebar);
-
-// ── AUTH ──
+// ── AUTH + SÉCURITÉ DE SESSION ──
 function isAdmin(user) {
   if (!user) return false;
   if (ADMIN_EMAILS.includes(user.email)) return true;
@@ -630,6 +752,32 @@ function bootDone() {
 }
 window.__adminLogout = async () => { try { await signOut(auth); } catch (e) {} window.location.replace('index.html'); };
 
+/* ✅ v4.0 — AUTO-VERROUILLAGE : la console se déconnecte seule après
+   30 minutes sans interaction (page de contrôle financière → sécurité
+   d'abord). Toute touche / clic / mouvement remet le compteur à zéro. */
+const INACTIVITY_LIMIT = 30 * 60 * 1000;
+let inactivityTimer = null;
+function resetInactivity() {
+  if (inactivityTimer) clearTimeout(inactivityTimer);
+  inactivityTimer = setTimeout(async () => {
+    try { await signOut(auth); } catch (e) {}
+    window.location.replace('index.html?expired=1');
+  }, INACTIVITY_LIMIT);
+}
+['click', 'keydown', 'touchstart', 'mousemove', 'scroll'].forEach((ev) =>
+  document.addEventListener(ev, resetInactivity, { passive: true }));
+
+function bindTopbar() {
+  $('refreshBtn').addEventListener('click', async () => {
+    const i = $('refreshIco'); i.classList.add('spin');
+    try { await loadView(state.currentView); toast('Données actualisées', 'success', 1800); }
+    catch (e) { toast(e.message || 'Erreur', 'error'); }
+    setTimeout(() => i.classList.remove('spin'), 700);
+  });
+  $('bellBtn').addEventListener('click', () => setView('notifications'));
+}
+
+// ── INIT ──
 onAuthStateChanged(auth, async (user) => {
   if (!user) { window.location.replace('index.html'); return; }
   state.user = user;
@@ -642,101 +790,75 @@ onAuthStateChanged(auth, async (user) => {
   $('sessionEmail').title = user.email;
   bootDone();
   $('adminApp').style.display = 'block';
-  buildNav();
+  resetInactivity();
   bindTopbar();
-  init();
-});
-
-function bindTopbar() {
-  $('refreshBtn').addEventListener('click', async () => {
-    const i = $('refreshIco'); i.classList.add('spin');
-    try { await loadView(state.currentView); toast('Données actualisées', 'success', 1800); }
-    catch (e) { toast(e.message || 'Erreur', 'error'); }
-    setTimeout(() => i.classList.remove('spin'), 700);
-  });
-  $('bellBtn').addEventListener('click', () => setView('notifications'));
-  $('logoutBtn').addEventListener('click', () => window.__adminLogout());
-}
-
-// ── INIT + RELOAD ──
-async function init() {
-  setView('dashboard');
+  setView('controle');
   listenToLiveNotifications();
   registerAdminFcmToken();
-}
-async function loadView(id) {
-  switch (id) {
-    case 'dashboard': return loadDashboard();
-    case 'users': return loadUsers();
-    case 'subs': return loadSubs();
-    case 'ambassadeurs': return loadAmbassadeurs();
-    case 'finance': return loadFinance();
-    case 'analytics': return loadAnalytics();
-    case 'moderation': return loadModeration();
-    case 'notifications': return loadNotifications();
-    case 'promo': return loadPromo();
-    case 'avis': return loadAvis();
-    case 'resets': return loadResets();
-    case 'logs': return loadLogs();
-    case 'settings': return loadSettings();
-  }
-}
-let _reloadTimer = null;
-function debouncedReload() {
-  if (_reloadTimer) clearTimeout(_reloadTimer);
-  _reloadTimer = setTimeout(async () => {
-    try { await loadView(state.currentView); } catch (e) {}
-  }, 2500);
-}
-
+});
 // ════════════════════════════════════════════════════════════════
-// VUE 1 — TABLEAU DE BORD
+// VUE 1 — CONTRÔLE FINANCIER (page d'accueil de la console)
+// L'argent d'abord : encaissements, valeur des abonnements, demandes
+// à traiter (abonnements + packs), santé du suivi.
 // ════════════════════════════════════════════════════════════════
-async function loadDashboard() {
-  const el = $('view-dashboard');
-  el.innerHTML = '<div class="skeleton"><i class="fas fa-spinner spin"></i> Chargement du tableau de bord…</div>';
-  const [dash, health, logsRes] = await Promise.all([
-    callApi('getDashboard'),
-    callApi('getAnalyticsHealth').catch(() => null),
-    callApi('getLogs', { limit: 12 }).catch(() => null)
+async function loadControle() {
+  const el = $('view-controle');
+  el.innerHTML = '<div class="skeleton"><i class="fas fa-spinner spin"></i> Chargement du contrôle financier…</div>';
+  const [uRes, pRes, cRes, logsRes] = await Promise.all([
+    callApi('getUsers', { pageSize: 500 }),
+    callApi('getPurchases', { limit: 300 }),
+    callApi('getRechargeCodes', {}).catch(() => null),
+    callApi('getLogs', { limit: 10 }).catch(() => null)
   ]);
-  state.dashboard = dash; state.health = health;
-  const s = dash.stats || {};
-  state.pendingCount = s.pendingSubscriptions || 0;
-  /* ✅ v9.3 — badge candidatures ambassadeur (compte par le serveur) */
-  state.ambPendingCount = dash.ambPendingCount || 0;
-  buildNav();
-  const h = health?.health;
-  const healthHtml = !h ? '' : `
-    <div class="health ${h.status === 'ok' ? 'ok' : h.status === 'warning' ? 'warn' : 'dead'}">
-      <i class="fas ${h.status === 'ok' ? 'fa-circle-check' : h.status === 'warning' ? 'fa-triangle-exclamation' : 'fa-circle-xmark'}"></i>
-      <div><strong>Suivi analytique : ${h.status === 'ok' ? 'opérationnel' : h.status === 'warning' ? 'à surveiller' : 'aucune donnée'}</strong>
-      — ${esc(h.message || '')} ${h.lastClientWriteBy ? `· dernière donnée : ${esc(h.lastClientWriteBy)} (${relTxt(h.lastClientWriteAt)})` : ''}</div>
-    </div>`;
-  const pending = dash.pendingRequests || [];
+  state.users = uRes.users || [];
+  state.purchases = pRes.purchases || [];
+  if (cRes) { state.codes = cRes.codes || []; state.codeStats = cRes.stats || null; state.packCatalog = cRes.catalog || {}; }
+
+  const users = state.users;
+  const prem = users.filter(isPremiumActive);
+  const monthly = prem.filter((u) => u.subscriptionPlan === 'monthly').length;
+  const annual = prem.filter((u) => u.subscriptionPlan === 'annual').length;
+  const mrr = monthly * PRICES.monthly + annual * PRICES.annual;
+  const now = new Date();
+  const encaisseTotal = state.purchases.reduce((a, p) => a + (Number(p.amount) || 0), 0);
+  const encaisseMois = state.purchases.filter((p) => { const d = toDate(p.createdAt); return d && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); })
+    .reduce((a, p) => a + (Number(p.amount) || 0), 0);
+  const packsVendus = state.purchases.filter((p) => p.kind === 'credits');
+  const packsValeur = packsVendus.reduce((a, p) => a + (Number(p.amount) || 0), 0);
+  const cs = state.codeStats || {};
+
+  const pendingSubs = users.filter(isPendingUser);
+  const pendingPacks = users.filter(hasPackPending);
+  state.pendingCount = pendingSubs.length;
+  state.packPendingCount = pendingPacks.length;
+  refreshBadges();
+
+  const healthHtml = '';
   el.innerHTML = `
-    ${healthHtml}
+    <p class="view-sub">Vue d'ensemble de l'argent entrant et des demandes à traiter — tout se règle par WhatsApp.</p>
     <div class="kpis">
-      <div class="kpi"><div class="k-num">${fmtNum(s.totalUsers)}</div><div class="k-lbl"><i class="fas fa-users"></i> Élèves inscrits</div></div>
-      <div class="kpi gold"><div class="k-num">${fmtNum(s.premiumUsers)}</div><div class="k-lbl"><i class="fas fa-crown"></i> Premium actifs</div></div>
-      <div class="kpi green"><div class="k-num">${fmtNum(s.activeToday)}</div><div class="k-lbl"><i class="fas fa-bolt"></i> Actifs aujourd'hui</div></div>
-      <div class="kpi green"><div class="k-num">${fmtNum(s.active7d)}</div><div class="k-lbl"><i class="fas fa-calendar-week"></i> Actifs 7 jours</div></div>
-      <div class="kpi blue"><div class="k-num">${fmtNum(s.newThisWeek)}</div><div class="k-lbl"><i class="fas fa-user-plus"></i> Nouveaux 7 jours</div></div>
-      <div class="kpi ${s.pendingSubscriptions > 0 ? 'red' : ''}"><div class="k-num">${fmtNum(s.pendingSubscriptions)}</div><div class="k-lbl"><i class="fas fa-hourglass-half"></i> Demandes en attente</div></div>
-      <div class="kpi"><div class="k-num">${fmtNum(s.minutes7d)}<small> min</small></div><div class="k-lbl"><i class="fas fa-stopwatch"></i> Étude 7 jours</div></div>
-      <div class="kpi"><div class="k-num">${esc(s.topSubject ? String(s.topSubject).replace(/^subject_/, '') : '—')}</div><div class="k-lbl"><i class="fas fa-book"></i> Matière favorite 7 j</div></div>
+      <div class="kpi gold"><div class="k-num">${fmtF(encaisseTotal)}</div><div class="k-lbl"><i class="fas fa-sack-dollar"></i> Encaissé (tout historique)</div></div>
+      <div class="kpi green"><div class="k-num">${fmtF(encaisseMois)}</div><div class="k-lbl"><i class="fas fa-calendar"></i> Encaissé ce mois-ci</div></div>
+      <div class="kpi"><div class="k-num">${fmtF(mrr)}</div><div class="k-lbl"><i class="fas fa-rotate"></i> Valeur abonnements actifs</div></div>
+      <div class="kpi blue"><div class="k-num">${fmtF(packsValeur)}</div><div class="k-lbl"><i class="fas fa-bolt"></i> Packs de requêtes vendus (${packsVendus.length})</div></div>
+      <div class="kpi ${pendingSubs.length ? 'red' : ''}"><div class="k-num">${pendingSubs.length}</div><div class="k-lbl"><i class="fas fa-hourglass-half"></i> Demandes abonnement</div></div>
+      <div class="kpi ${pendingPacks.length ? 'red' : ''}"><div class="k-num">${pendingPacks.length}</div><div class="k-lbl"><i class="fas fa-cart-shopping"></i> Demandes de packs</div></div>
+      <div class="kpi"><div class="k-num">${fmtNum(cs.unused || 0)}</div><div class="k-lbl"><i class="fas fa-ticket"></i> Codes en circulation (valeur ${fmtF(cs.valueUnused || 0)})</div></div>
+      <div class="kpi gold"><div class="k-num">${prem.length}</div><div class="k-lbl"><i class="fas fa-crown"></i> Premium actifs</div></div>
+      <div class="kpi"><div class="k-num">${fmtNum(users.length)}</div><div class="k-lbl"><i class="fas fa-users"></i> Élèves inscrits</div></div>
     </div>
+
     <div class="grid-2">
       <div class="card">
-        <div class="card-head"><div class="card-title"><i class="fas fa-crown"></i> Demandes d'abonnement <span class="card-sub">(${pending.length})</span></div>
+        <div class="card-head"><div class="card-title"><i class="fas fa-crown"></i> Demandes d'abonnement <span class="card-sub">(${pendingSubs.length})</span></div>
           <button class="btn btn-sm btn-ghost" data-goto="subs">Tout voir</button></div>
-        <div id="dashPending">${
-          pending.length === 0 ? '<div class="empty"><i class="fas fa-inbox"></i>Aucune demande en attente — tout est traité.</div>'
-          : pending.map((u) => `
+        <div id="ctrlPendingSubs">${
+          pendingSubs.length === 0 ? '<div class="empty"><i class="fas fa-inbox"></i>Aucune demande — tout est traité.</div>'
+          : pendingSubs.slice(0, 6).map((u) => `
             <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border-soft)">
               <div style="flex:1;min-width:0">
                 <div class="u-name">${esc(fullName(u))}</div>
-                <div class="u-mail">${esc(u.email)} · ${esc(planLabel(uPlan(u)))} · ${uPrice(u) ? fmtF(uPrice(u)) : '—'} ${u.manualPaymentRequest && u.manualPaymentRequest.paymentMethod ? '· ' + esc(METHOD_LABELS[u.manualPaymentRequest.paymentMethod] || u.manualPaymentRequest.paymentMethod) : (u.subscriptionPaymentMethod ? '· ' + esc(u.subscriptionPaymentMethod) : '')}</div>
+                <div class="u-mail">${esc(u.email)} · ${esc(planLabel(uPlan(u)))} · ${uPrice(u) ? fmtF(uPrice(u)) : '—'}</div>
               </div>
               <button class="btn btn-sm btn-green" data-approve="${u.uid}"><i class="fas fa-check"></i></button>
               <button class="btn btn-sm btn-red" data-reject="${u.uid}"><i class="fas fa-xmark"></i></button>
@@ -744,19 +866,50 @@ async function loadDashboard() {
         </div>
       </div>
       <div class="card">
-        <div class="card-head"><div class="card-title"><i class="fas fa-clipboard-list"></i> Dernières actions</div>
-          <button class="btn btn-sm btn-ghost" data-goto="logs">Journal</button></div>
-        ${logsRes?.logs?.length ? logsRes.logs.slice(0, 9).map((l) => `
-          <div style="padding:8px 0;border-bottom:1px solid var(--border-soft);font-size:12px">
-            <strong>${esc(l.action || '—')}</strong> ${l.target ? '<span class="mono" style="color:var(--text-muted)">' + esc(String(l.target).slice(0, 12)) + '…</span>' : ''}
-            <span style="color:var(--text-muted);float:right">${fmtDT(l.timestamp || l.createdAt)}</span>
-          </div>`).join('') : '<div class="empty">Pas encore d\'actions enregistrées.</div>'}
+        <div class="card-head"><div class="card-title"><i class="fas fa-cart-shopping"></i> Demandes de packs <span class="card-sub">(${pendingPacks.length})</span></div>
+          <button class="btn btn-sm btn-ghost" data-goto="marketplace">Tout voir</button></div>
+        <div id="ctrlPendingPacks">${
+          pendingPacks.length === 0 ? '<div class="empty"><i class="fas fa-inbox"></i>Aucune demande de pack en attente.</div>'
+          : pendingPacks.slice(0, 6).map((u) => {
+            const m = u.manualPackRequest || {};
+            return `
+            <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border-soft)">
+              <div style="flex:1;min-width:0">
+                <div class="u-name">${esc(fullName(u))}</div>
+                <div class="u-mail">${esc(m.title || m.packId || 'Pack')} · ${m.price ? fmtF(m.price) : '—'} · ${relTxt(m.updatedAt)}</div>
+              </div>
+              <button class="btn btn-sm btn-green" data-pack-ok="${u.uid}" title="Activer le pack"><i class="fas fa-bolt"></i></button>
+              <button class="btn btn-sm btn-red" data-pack-no="${u.uid}" title="Refuser"><i class="fas fa-xmark"></i></button>
+            </div>`;
+          }).join('')}
+        </div>
       </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card"><div class="card-head"><div class="card-title"><i class="fas fa-chart-pie"></i> Encaissements par moyen</div></div>
+        <div class="chart-box"><canvas id="ctrlChartMethod"></canvas></div></div>
+      <div class="card"><div class="card-head"><div class="card-title"><i class="fas fa-chart-bar"></i> Encaissements par mois</div></div>
+        <div class="chart-box"><canvas id="ctrlChartMonths"></canvas></div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><div class="card-title"><i class="fas fa-clipboard-list"></i> Dernières actions</div>
+        <button class="btn btn-sm btn-ghost" data-goto="logs">Journal</button></div>
+      ${logsRes?.logs?.length ? logsRes.logs.slice(0, 8).map((l) => `
+        <div style="padding:8px 0;border-bottom:1px solid var(--border-soft);font-size:12px">
+          <strong>${esc(l.action || '—')}</strong> ${l.target ? '<span class="mono" style="color:var(--text-muted)">' + esc(String(l.target).slice(0, 12)) + '…</span>' : ''}
+          <span style="color:var(--text-muted);float:right">${fmtDT(l.timestamp || l.createdAt)}</span>
+        </div>`).join('') : '<div class="empty">Pas encore d\'actions enregistrées.</div>'}
     </div>`;
   el.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.goto)));
   el.querySelectorAll('[data-approve]').forEach((b) => b.addEventListener('click', () => approveSub(b.dataset.approve)));
   el.querySelectorAll('[data-reject]').forEach((b) => b.addEventListener('click', () => rejectSub(b.dataset.reject)));
+  el.querySelectorAll('[data-pack-ok]').forEach((b) => b.addEventListener('click', () => approvePackRequest(b.dataset.packOk)));
+  el.querySelectorAll('[data-pack-no]').forEach((b) => b.addEventListener('click', () => rejectPackRequest(b.dataset.packNo)));
+  renderCharts();
 }
+
 async function approveSub(uid) {
   if (!(await confirmBox('Activer Premium', 'Confirmer l\'activation de l\'abonnement pour cet élève ? Une notification + un push lui seront envoyés.', 'Activer'))) return;
   try { await callApi('approveSubscription', { uid }); toast('Abonnement activé', 'success'); loadView(state.currentView); }
@@ -767,132 +920,9 @@ async function rejectSub(uid) {
   try { await callApi('rejectSubscription', { uid }); toast('Demande refusée', 'success'); loadView(state.currentView); }
   catch (e) { toast(e.message, 'error'); }
 }
-window.__gotoPending = () => setView('subs');
-window.__gotoUsers = () => setView('users');
-
 
 // ════════════════════════════════════════════════════════════════
-// VUE 2 — ÉLÈVES
-// ════════════════════════════════════════════════════════════════
-async function loadUsers() {
-  const el = $('view-users');
-  if (state.users.length === 0) el.innerHTML = '<div class="skeleton"><i class="fas fa-spinner spin"></i> Chargement des élèves…</div>';
-  const res = await callApi('getUsers', { pageSize: 500 });
-  state.users = res.users || [];
-  renderUsers();
-}
-function filteredUsers() {
-  const { q, role, premium } = state.userFilters;
-  const needle = q.trim().toLowerCase();
-  return state.users.filter((u) => {
-    if (role !== 'all' && (u.role || 'student') !== role) return false;
-    const prem = isPremiumActive(u);
-    if (premium === 'premium' && !prem) return false;
-    if (premium === 'free' && prem) return false;
-    if (!needle) return true;
-    return (u.email || '').toLowerCase().includes(needle)
-      || fullName(u).toLowerCase().includes(needle)
-      || (u.establishment || '').toLowerCase().includes(needle)
-      || (u.whatsapp || u.phone || '').includes(needle);
-  });
-}
-function isPremiumActive(u) {
-  const end = toDate(u.subscriptionEndDate);
-  return Boolean(u.premium || u.isUnlocked) && (!end || end.getTime() > Date.now());
-}
-function renderUsers() {
-  const el = $('view-users');
-  const list = filteredUsers();
-  el.innerHTML = `
-    <div class="toolbar">
-      <input type="search" id="uSearch" placeholder="Nom, email, établissement, WhatsApp…" value="${esc(state.userFilters.q)}">
-      <select id="uRole">
-        <option value="all">Tous les rôles</option>
-        <option value="student" ${state.userFilters.role === 'student' ? 'selected' : ''}>Élèves</option>
-        <option value="admin" ${state.userFilters.role === 'admin' ? 'selected' : ''}>Admins</option>
-      </select>
-      <select id="uPrem">
-        <option value="all">Tous les statuts</option>
-        <option value="premium" ${state.userFilters.premium === 'premium' ? 'selected' : ''}>Premium</option>
-        <option value="free" ${state.userFilters.premium === 'free' ? 'selected' : ''}>Gratuits</option>
-      </select>
-      <span class="count">${list.length} / ${state.users.length} élèves</span>
-    </div>
-    ${list.length === 0 ? '<div class="card"><div class="empty"><i class="fas fa-user-slash"></i>Aucun élève ne correspond à ces filtres.</div></div>' : `
-    <div class="tbl-wrap"><table class="tbl">
-      <thead><tr><th>Élève</th><th>Niveau</th><th>Statut</th><th>Abonnement</th><th>Inscrit</th><th>Actions</th></tr></thead>
-      <tbody>${list.slice(0, 200).map((u) => {
-        const prem = isPremiumActive(u);
-        const blocked = u.accountStatus === 'blocked';
-        return `<tr>
-          <td><div class="u-name">${esc(fullName(u))} ${u.role === 'admin' ? '<span class="badge b-blue">admin</span>' : ''}</div>
-              <div class="u-mail">${esc(u.email)}${u.whatsapp ? ' · ' + esc(u.whatsapp) : ''}</div></td>
-          <td>${esc(u.classId || '—')}</td>
-          <td>${blocked ? '<span class="badge b-red">bloqué</span>' : '<span class="badge b-green">actif</span>'}</td>
-          <td>${prem ? '<span class="badge b-gold"><i class="fas fa-crown"></i> ' + esc(planLabel(uPlan(u))) + '</span><div class="u-mail">jusqu\'au ' + fmtDate(u.subscriptionEndDate) + '</div>' : isPendingUser(u) ? '<span class="badge b-red">demande en attente</span>' : '<span class="badge b-gray">gratuit</span>'}</td>
-          <td>${fmtDate(u.createdAt)}</td>
-          <td class="actions">
-            <button class="btn btn-sm btn-ghost" data-detail="${u.uid}" title="Fiche élève"><i class="fas fa-eye"></i></button>
-            <button class="btn btn-sm" data-gift="${u.uid}" title="Offrir Premium"><i class="fas fa-gift"></i></button>
-            ${prem ? `<button class="btn btn-sm btn-ghost" data-revoke="${u.uid}" title="Retirer Premium"><i class="fas fa-crown" style="opacity:.5"></i></button>` : ''}
-            <button class="btn btn-sm btn-ghost" data-block="${u.uid}" title="${blocked ? 'Débloquer' : 'Bloquer'}"><i class="fas ${blocked ? 'fa-lock-open' : 'fa-ban'}"></i></button>
-          </td>
-        </tr>`;
-      }).join('')}</tbody>
-    </table></div>
-    <p style="font-size:11px;color:var(--text-muted);margin-top:9px">200 premiers élèves affichés sur ${list.length} — affine avec la recherche.</p>`}`;
-  $('uSearch').addEventListener('input', (e) => { state.userFilters.q = e.target.value; renderUsers(); const s = $('uSearch'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); });
-  $('uRole').addEventListener('change', (e) => { state.userFilters.role = e.target.value; renderUsers(); });
-  $('uPrem').addEventListener('change', (e) => { state.userFilters.premium = e.target.value; renderUsers(); });
-  el.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', () => userDetail(b.dataset.detail)));
-  el.querySelectorAll('[data-gift]').forEach((b) => b.addEventListener('click', () => giftModal(b.dataset.gift)));
-  el.querySelectorAll('[data-revoke]').forEach((b) => b.addEventListener('click', () => revokePrem(b.dataset.revoke)));
-  el.querySelectorAll('[data-block]').forEach((b) => b.addEventListener('click', () => blockUser(b.dataset.block)));
-}
-async function giftModal(uid) {
-  const u = state.users.find((x) => x.uid === uid) || { email: uid };
-  openModal(`
-    <div class="modal-head"><div class="modal-title">Offrir Premium</div>
-      <button class="modal-close" data-close-modal><i class="fas fa-times"></i></button></div>
-    <p style="font-size:13px;color:var(--text-dim);margin-bottom:14px">${esc(fullName(u))} — ${esc(u.email || '')}</p>
-    <div class="frm">
-      <div class="fld"><label>Durée du cadeau</label>
-        <select id="giftMonths">
-          <option value="1">1 mois</option>
-          <option value="3">3 mois</option>
-          <option value="6">6 mois</option>
-          <option value="12">12 mois (1 an)</option>
-        </select>
-        <div class="hint">Premium activé immédiatement, prolongé de la durée choisie si déjà actif.</div>
-      </div>
-      <button class="btn btn-block" id="giftGo"><i class="fas fa-gift"></i> Activer le cadeau</button>
-    </div>`);
-  $('giftGo').onclick = async () => {
-    const months = Number($('giftMonths').value);
-    try {
-      await callApi('giftPremium', { uid, months });
-      toast(`Premium offert : ${months} mois`, 'success');
-      closeModal();
-      logAction('gift_premium', uid, { months });
-      loadView(state.currentView);
-    } catch (e) { toast(e.message, 'error'); }
-  };
-}
-async function revokePrem(uid) {
-  if (!(await confirmBox('Retirer Premium', 'Premium sera désactivé immédiatement pour cet élève.', 'Retirer', true))) return;
-  try { await callApi('revokePremium', { uid }); toast('Premium retiré', 'success'); loadView(state.currentView); }
-  catch (e) { toast(e.message, 'error'); }
-}
-async function blockUser(uid) {
-  const u = state.users.find((x) => x.uid === uid);
-  const blocked = u && u.accountStatus === 'blocked';
-  if (!(await confirmBox(blocked ? 'Débloquer le compte' : 'Bloquer le compte', blocked ? "L'élève retrouvera l'accès complet." : "L'élève perdra l'accès au site.", blocked ? 'Débloquer' : 'Bloquer', !blocked))) return;
-  try { await callApi('toggleBlockUser', { uid }); toast(blocked ? 'Compte débloqué' : 'Compte bloqué', 'success'); loadView(state.currentView); }
-  catch (e) { toast(e.message, 'error'); }
-}
-
-// ════════════════════════════════════════════════════════════════
-// VUE 3 — ABONNEMENTS (demandes de paiement des élèves)
+// VUE 2 — ABONNEMENTS (élément de base, INTACT : liste + activation)
 // ════════════════════════════════════════════════════════════════
 async function loadSubs() {
   const el = $('view-subs');
@@ -905,16 +935,14 @@ function renderSubs() {
   const el = $('view-subs');
   const f = state.subFilter;
   let list = state.users;
-  /* ✅ v9.3 — « en attente » = webhook SasPay + DEMANDES MANUELLES
-     (WhatsApp) ; le plan/prix affiché vient de la demande manuelle quand
-     c'est elle qui fait foi. */
   if (f === 'pending') list = list.filter((u) => isPendingUser(u));
   else if (f === 'premium') list = list.filter(isPremiumActive);
   else if (f === 'expired') list = list.filter((u) => { const e = toDate(u.subscriptionEndDate); return (u.premium || u.isUnlocked) && e && e.getTime() <= Date.now(); });
   else if (f === 'rejected') list = list.filter((u) => { if (u.subscriptionStatus === 'rejected') return true; const m = u.manualPaymentRequest; return m && m.status === 'rejected'; });
   state.pendingCount = state.users.filter((u) => isPendingUser(u)).length;
-  buildNav();
+  refreshBadges();
   el.innerHTML = `
+    <p class="view-sub">La liste des abonnements et leur activation — inchangées. La demande manuelle (WhatsApp) de l'élève arrive ici d'elle-même.</p>
     <div class="toolbar">
       <select id="subFilter">
         <option value="pending" ${f === 'pending' ? 'selected' : ''}>En attente (${state.pendingCount})</option>
@@ -943,7 +971,7 @@ function renderSubs() {
           <td class="actions">
             ${pending ? `<button class="btn btn-sm btn-green" data-approve="${u.uid}"><i class="fas fa-check"></i> Approuver</button>
             <button class="btn btn-sm btn-red" data-reject="${u.uid}"><i class="fas fa-xmark"></i></button>
-            ${wa && manual ? `<a class="btn btn-sm btn-ghost" target="_blank" rel="noopener" title="WhatsApp" href="https://wa.me/${esc(String(wa).replace(/[^0-9]/g, ''))}"><i class="fab fa-whatsapp"></i></a>` : ''}`
+            ${wa && manual ? `<a class="btn btn-sm btn-ghost" target="_blank" rel="noopener" title="WhatsApp" href="${esc(waLink(wa))}"><i class="fab fa-whatsapp"></i></a>` : ''}`
             : prem ? `<button class="btn btn-sm btn-ghost" data-revoke="${u.uid}">Retirer</button>` : `<button class="btn btn-sm" data-gift="${u.uid}">Offrir</button>`}
             <button class="btn btn-sm btn-ghost" data-detail="${u.uid}"><i class="fas fa-eye"></i></button>
           </td>
@@ -959,10 +987,210 @@ function renderSubs() {
 }
 
 // ════════════════════════════════════════════════════════════════
-// VUE 4 — AMBASSADEURS (✅ v9.3 — nouvelle console)
-// Le propriétaire accepte ou refuse les candidatures déposées sur
-// ambassadeur.html, suit les ambassadeurs actifs (code, clics, gains)
-// et retire un ambassadeur. TOUT se contrôle d'ici.
+// VUE 3 — MARKETPLACE (requêtes) — ✅ v4.0 NOUVEAU
+// (1) Activer des requêtes : je choisis le type de requête + l'email
+//     de l'élève → j'active dès qu'il a payé (WhatsApp).
+// (2) Demandes « Manuel » envoyées par les élèves → Activer / Refuser.
+// (3) Codes de rechargement : je génère des codes (principe carte de
+//     crédit), je les colle dans WhatsApp, l'élève les saisit sur le
+//     site et sa réserve est créditée instantanément.
+// ════════════════════════════════════════════════════════════════
+async function loadMarketplace() {
+  const el = $('view-marketplace');
+  el.innerHTML = '<div class="skeleton"><i class="fas fa-spinner spin"></i> Chargement de la Marketplace…</div>';
+  const [uRes, cRes] = await Promise.all([
+    callApi('getUsers', { pageSize: 500 }),
+    callApi('getRechargeCodes', { status: state.codeFilter })
+  ]);
+  state.users = uRes.users || [];
+  state.codes = cRes.codes || [];
+  state.codeStats = cRes.stats || null;
+  const pendingPacks = state.users.filter(hasPackPending);
+  state.packPendingCount = pendingPacks.length;
+  refreshBadges();
+  const cs = state.codeStats || {};
+  const packOptions = (sel) => PACKS.map((p) =>
+    `<option value="${p.id}" ${sel === p.id ? 'selected' : ''}>${esc(p.title)} — ${fmtNum(p.price)} F (+${p.credits})</option>`).join('');
+
+  el.innerHTML = `
+    <p class="view-sub">Tout se règle sur WhatsApp : l'élève demande et paie → tu actives ici ou tu lui donnes un code de rechargement.</p>
+
+    <div class="kpis">
+      <div class="kpi ${pendingPacks.length ? 'red' : ''}"><div class="k-num">${pendingPacks.length}</div><div class="k-lbl"><i class="fas fa-hourglass-half"></i> Demandes « Manuel » en attente</div></div>
+      <div class="kpi"><div class="k-num">${fmtNum(cs.unused || 0)}</div><div class="k-lbl"><i class="fas fa-ticket"></i> Codes disponibles</div></div>
+      <div class="kpi gold"><div class="k-num">${fmtNum(cs.used || 0)}</div><div class="k-lbl"><i class="fas fa-check"></i> Codes rechargés (${fmtF(cs.valueUsed || 0)})</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><div class="card-title"><i class="fas fa-cart-shopping"></i> Demandes « Manuel » des élèves</div>
+        <span class="card-sub">l'élève a tapé Manuel → demande enregistrée + WhatsApp — active après paiement</span></div>
+      ${pendingPacks.length === 0 ? '<div class="empty"><i class="fas fa-inbox"></i>Aucune demande en attente. Quand un élève appuie sur « Manuel » dans la Marketplace, sa demande arrive ici.</div>' : `
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Élève</th><th>Pack demandé</th><th>Prix</th><th>Demandé</th><th>Actions</th></tr></thead>
+        <tbody>${pendingPacks.map((u) => {
+          const m = u.manualPackRequest || {};
+          const wa = uWhatsapp(u);
+          return `<tr>
+            <td><div class="u-name">${esc(fullName(u))}</div><div class="u-mail">${esc(u.email)}${wa ? ' · ' + esc(wa) : ''}</div></td>
+            <td>${esc(m.title || m.packId || '—')}<div class="u-mail">réf ${esc(m.requestId || '—')}</div></td>
+            <td class="mono-price">${m.price ? fmtF(m.price) : '—'}</td>
+            <td>${relTxt(m.updatedAt)}</td>
+            <td class="actions">
+              <button class="btn btn-sm btn-green" data-pack-ok="${u.uid}"><i class="fas fa-bolt"></i> Activer</button>
+              <button class="btn btn-sm btn-red" data-pack-no="${u.uid}"><i class="fas fa-xmark"></i></button>
+              ${wa ? `<a class="btn btn-sm btn-ghost" target="_blank" rel="noopener" href="${esc(waLink(wa))}" title="WhatsApp"><i class="fab fa-whatsapp"></i></a>` : ''}
+            </td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>`}
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><div class="card-title"><i class="fas fa-bolt"></i> Activer des requêtes</div>
+          <span class="card-sub">type de requête + email de l'élève</span></div>
+        <div class="frm">
+          <div class="fld">
+            <label for="mkPack">Type de requête *</label>
+            <select id="mkPack">${packOptions()}</select>
+          </div>
+          <div class="fld">
+            <label for="mkEmail">Email de l'élève *</label>
+            <input type="email" id="mkEmail" placeholder="eleve@exemple.com" autocomplete="off">
+            <div class="hint">L'élève reçoit ses requêtes immédiatement (notification + push). L'activation s'archive dans les finances.</div>
+          </div>
+          <button class="btn btn-block" id="mkActivate"><i class="fas fa-bolt"></i> Activer maintenant</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div class="card-title"><i class="fas fa-ticket"></i> Générer des codes de rechargement</div>
+          <span class="card-sub">comme des cartes de crédit prépayées</span></div>
+        <div class="frm">
+          <div class="frm-row">
+            <div class="fld">
+              <label for="cdPack">Type de requête *</label>
+              <select id="cdPack">${packOptions()}</select>
+            </div>
+            <div class="fld">
+              <label for="cdCount">Nombre de codes *</label>
+              <select id="cdCount">
+                <option value="1">1 code</option>
+                <option value="5" selected>5 codes</option>
+                <option value="10">10 codes</option>
+                <option value="20">20 codes</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-block" id="cdGen"><i class="fas fa-plus"></i> Générer les codes</button>
+          <div id="cdResult"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><i class="fas fa-list"></i> Codes émis</div>
+        <select id="cdFilter" style="padding:8px 11px;border-radius:10px;border:1px solid var(--border-soft);background:rgba(255,255,255,.04);color:var(--text-light);font-size:12px">
+          <option value="all" ${state.codeFilter === 'all' ? 'selected' : ''}>Tous</option>
+          <option value="unused" ${state.codeFilter === 'unused' ? 'selected' : ''}>Disponibles</option>
+          <option value="used" ${state.codeFilter === 'used' ? 'selected' : ''}>Rechargés</option>
+        </select>
+      </div>
+      ${state.codes.length === 0 ? '<div class="empty"><i class="fas fa-ticket"></i>Aucun code pour l\'instant — génère ta première série ci-dessus.</div>' : `
+      <div class="code-grid">${state.codes.slice(0, 60).map((c) => `
+        <div class="code-card">
+          <div style="flex:1;min-width:0">
+            <div class="cc-code">${esc(c.code)}</div>
+            <div class="cc-meta">${esc(c.title || c.packId || '')} · ${c.status === 'used' ? 'utilisé par ' + esc(c.usedByEmail || '—') + ' · ' + fmtDT(c.usedAt) : 'disponible'}</div>
+          </div>
+          <button class="icon-btn-sm" data-copy-code="${esc(c.code)}" title="Copier"><i class="fas fa-copy"></i></button>
+          ${c.status !== 'used' ? `<button class="icon-btn-sm del" data-del-code="${esc(c.id)}" title="Supprimer"><i class="fas fa-trash"></i></button>` : ''}
+        </div>`).join('')}
+      </div>
+      ${state.codes.length > 60 ? `<p style="font-size:11px;color:var(--text-muted);margin-top:10px">60 codes affichés sur ${state.codes.length} — affiné avec le filtre.</p>` : ''}`}
+    </div>`;
+
+  $('cdFilter').addEventListener('change', (e) => { state.codeFilter = e.target.value; loadMarketplace(); });
+  $('mkActivate').addEventListener('click', async () => {
+    const packId = $('mkPack').value;
+    const email = $('mkEmail').value.trim().toLowerCase();
+    const btn = $('mkActivate');
+    if (!email || !email.includes('@')) return toast('Entre l\'email de l\'élève', 'error');
+    const pack = PACKS.find((p) => p.id === packId);
+    if (!(await confirmBox('Activer les requêtes', `Ajouter ${pack.credits} requête(s) « ${pack.title} » (${fmtF(pack.price)}) au compte ${email} ?`, 'Activer'))) return;
+    btn.disabled = true; btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Activation…';
+    try {
+      const res = await callApi('activateUserPack', { email, packId });
+      toast(`Requêtes activées pour ${res.email} — solde ${res.balance}`, 'success', 4600);
+      $('mkEmail').value = '';
+      loadMarketplace();
+    } catch (e) { toast(e.message, 'error'); }
+    finally { btn.disabled = false; btn.innerHTML = '<i class="fas fa-bolt"></i> Activer maintenant'; }
+  });
+  $('cdGen').addEventListener('click', async () => {
+    const packId = $('cdPack').value;
+    const count = Number($('cdCount').value);
+    const btn = $('cdGen');
+    const pack = PACKS.find((p) => p.id === packId);
+    if (!(await confirmBox('Générer les codes', `Créer ${count} code(s) « ${pack.title} » (${fmtF(pack.price)} chacun) ? Colle-les ensuite dans WhatsApp.`, 'Générer'))) return;
+    btn.disabled = true; btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Génération…';
+    try {
+      const res = await callApi('createRechargeCodes', { packId, count });
+      const codes = res.codes || [];
+      const all = codes.map((c) => c.code).join('\n');
+      $('cdResult').innerHTML = `
+        <div class="sec-title">${codes.length} code(s) prêt(s) à coller dans WhatsApp</div>
+        <div class="code-grid">${codes.map((c) => `
+          <div class="code-card">
+            <div class="cc-code">${esc(c.code)}</div>
+            <button class="icon-btn-sm" data-copy-code="${esc(c.code)}" title="Copier"><i class="fas fa-copy"></i></button>
+          </div>`).join('')}
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn btn-sm" id="cdCopyAll"><i class="fas fa-copy"></i> Copier tout</button>
+        </div>`;
+      $('cdCopyAll').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(all); toast(codes.length + ' codes copiés', 'success'); } catch (e) { toast('Copie impossible', 'error'); }
+      });
+      toast(codes.length + ' code(s) généré(s)', 'success');
+      loadMarketplace();
+    } catch (e) { toast(e.message, 'error'); }
+    finally { btn.disabled = false; btn.innerHTML = '<i class="fas fa-plus"></i> Générer les codes'; }
+  });
+  el.querySelectorAll('[data-copy-code]').forEach((b) => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copyCode); toast('Code copié — colle-le dans WhatsApp', 'success', 2400); } catch (e) {}
+  }));
+  el.querySelectorAll('[data-del-code]').forEach((b) => b.addEventListener('click', async () => {
+    if (!(await confirmBox('Supprimer le code', 'Ce code ne pourra plus être utilisé par aucun élève.', 'Supprimer', true))) return;
+    try { await callApi('deleteRechargeCode', { id: b.dataset.delCode }); toast('Code supprimé', 'success'); loadMarketplace(); }
+    catch (e) { toast(e.message, 'error'); }
+  }));
+  el.querySelectorAll('[data-pack-ok]').forEach((b) => b.addEventListener('click', () => approvePackRequest(b.dataset.packOk)));
+  el.querySelectorAll('[data-pack-no]').forEach((b) => b.addEventListener('click', () => rejectPackRequest(b.dataset.packNo)));
+}
+
+/* Activer la demande « Manuel » d'un élève : même pack que sa demande,
+   traçabilité complète (purchases + notification + push + journal). */
+async function approvePackRequest(uid) {
+  const u = state.users.find((x) => x.uid === uid);
+  const m = u && u.manualPackRequest;
+  if (!m) return toast('Demande introuvable — recharge la page', 'error');
+  if (!(await confirmBox('Activer le pack', `Créditer « ${m.title || m.packId} » (${m.price ? fmtF(m.price) : 'payé via WhatsApp'}) pour ${fullName(u)} ?`, 'Activer'))) return;
+  try {
+    const res = await callApi('activateUserPack', { uid, packId: m.packId, requestId: m.requestId });
+    toast(`Pack activé pour ${res.email} — solde ${res.balance}`, 'success', 4600);
+    loadView(state.currentView);
+  } catch (e) { toast(e.message, 'error'); }
+}
+async function rejectPackRequest(uid) {
+  if (!(await confirmBox('Refuser la demande', 'La demande de pack sera marquée refusée et l\'élève sera notifié.', 'Refuser', true))) return;
+  try { await callApi('rejectPackRequest', { uid }); toast('Demande refusée', 'success'); loadView(state.currentView); }
+  catch (e) { toast(e.message, 'error'); }
+}
+// ════════════════════════════════════════════════════════════════
+// VUE 4 — AMBASSADEURS : accepter / refuser les candidatures,
+// suivre les ambassadeurs actifs, retirer un statut.
 // ════════════════════════════════════════════════════════════════
 async function loadAmbassadeurs() {
   const el = $('view-ambassadeurs');
@@ -980,8 +1208,9 @@ async function loadAmbassadeurs() {
   const active = state.ambassadors.filter((a) => a.status === 'active');
   const revoked = state.ambassadors.filter((a) => a.status === 'revoked');
   state.ambPendingCount = pending.length;
-  buildNav();
+  refreshBadges();
   el.innerHTML = `
+    <p class="view-sub">Accepter une candidature crée le code personnel de l'ambassadeur (commission 10 % sur chaque paiement qu'il apporte).</p>
     <div class="kpis">
       <div class="kpi ${pending.length ? 'red' : ''}"><div class="k-num">${pending.length}</div><div class="k-lbl"><i class="fas fa-hourglass-half"></i> Candidatures en attente</div></div>
       <div class="kpi gold"><div class="k-num">${active.length}</div><div class="k-lbl"><i class="fas fa-user-astronaut"></i> Ambassadeurs actifs</div></div>
@@ -990,7 +1219,7 @@ async function loadAmbassadeurs() {
     </div>
     <div class="card">
       <div class="card-head"><div class="card-title"><i class="fas fa-inbox"></i> Candidatures en attente</div>
-        <span class="card-sub">dépôt sur ambassadeur.html — accepter crée le code personnel</span></div>
+        <span class="card-sub">dépôt sur ambassadeur.html</span></div>
       ${pending.length === 0 ? '<div class="empty"><i class="fas fa-user-astronaut"></i>Aucune candidature en attente.</div>' : pending.map((a) => `
         <div style="padding:12px 0;border-bottom:1px solid var(--border-soft)">
           <div style="display:flex;align-items:flex-start;gap:10px">
@@ -1064,11 +1293,125 @@ async function revokeAmb(uid) {
   catch (e) { toast(e.message, 'error'); }
 }
 
+// ════════════════════════════════════════════════════════════════
+// VUE 5 (menu) — ÉLÈVES : recherche, filtres, fiche, actions
+// ════════════════════════════════════════════════════════════════
+async function loadUsers() {
+  const el = $('view-users');
+  if (state.users.length === 0) el.innerHTML = '<div class="skeleton"><i class="fas fa-spinner spin"></i> Chargement des élèves…</div>';
+  const res = await callApi('getUsers', { pageSize: 500 });
+  state.users = res.users || [];
+  renderUsers();
+}
+function filteredUsers() {
+  const { q, role, premium } = state.userFilters;
+  const needle = q.trim().toLowerCase();
+  return state.users.filter((u) => {
+    if (role !== 'all' && (u.role || 'student') !== role) return false;
+    const prem = isPremiumActive(u);
+    if (premium === 'premium' && !prem) return false;
+    if (premium === 'free' && prem) return false;
+    if (!needle) return true;
+    return (u.email || '').toLowerCase().includes(needle)
+      || fullName(u).toLowerCase().includes(needle)
+      || (u.establishment || '').toLowerCase().includes(needle)
+      || (u.whatsapp || u.phone || '').includes(needle);
+  });
+}
+function renderUsers() {
+  const el = $('view-users');
+  const list = filteredUsers();
+  el.innerHTML = `
+    <div class="toolbar">
+      <input type="search" id="uSearch" placeholder="Nom, email, établissement, WhatsApp…" value="${esc(state.userFilters.q)}">
+      <select id="uRole">
+        <option value="all">Tous les rôles</option>
+        <option value="student" ${state.userFilters.role === 'student' ? 'selected' : ''}>Élèves</option>
+        <option value="admin" ${state.userFilters.role === 'admin' ? 'selected' : ''}>Admins</option>
+      </select>
+      <select id="uPrem">
+        <option value="all">Tous les statuts</option>
+        <option value="premium" ${state.userFilters.premium === 'premium' ? 'selected' : ''}>Premium</option>
+        <option value="free" ${state.userFilters.premium === 'free' ? 'selected' : ''}>Gratuits</option>
+      </select>
+      <span class="count">${list.length} / ${state.users.length} élèves</span>
+    </div>
+    ${list.length === 0 ? '<div class="card"><div class="empty"><i class="fas fa-user-slash"></i>Aucun élève ne correspond à ces filtres.</div></div>' : `
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Élève</th><th>Niveau</th><th>Statut</th><th>Abonnement</th><th>Inscrit</th><th>Actions</th></tr></thead>
+      <tbody>${list.slice(0, 200).map((u) => {
+        const prem = isPremiumActive(u);
+        const blocked = u.accountStatus === 'blocked';
+        return `<tr>
+          <td><div class="u-name">${esc(fullName(u))} ${u.role === 'admin' ? '<span class="badge b-blue">admin</span>' : ''}</div>
+              <div class="u-mail">${esc(u.email)}${u.whatsapp ? ' · ' + esc(u.whatsapp) : ''}</div></td>
+          <td>${esc(u.classId || '—')}</td>
+          <td>${blocked ? '<span class="badge b-red">bloqué</span>' : '<span class="badge b-green">actif</span>'}</td>
+          <td>${prem ? '<span class="badge b-gold"><i class="fas fa-crown"></i> ' + esc(planLabel(uPlan(u))) + '</span><div class="u-mail">jusqu\'au ' + fmtDate(u.subscriptionEndDate) + '</div>' : isPendingUser(u) ? '<span class="badge b-red">demande en attente</span>' : '<span class="badge b-gray">gratuit</span>'}</td>
+          <td>${fmtDate(u.createdAt)}</td>
+          <td class="actions">
+            <button class="btn btn-sm btn-ghost" data-detail="${u.uid}" title="Fiche élève"><i class="fas fa-eye"></i></button>
+            <button class="btn btn-sm" data-gift="${u.uid}" title="Offrir Premium"><i class="fas fa-gift"></i></button>
+            ${prem ? `<button class="btn btn-sm btn-ghost" data-revoke="${u.uid}" title="Retirer Premium"><i class="fas fa-crown" style="opacity:.5"></i></button>` : ''}
+            <button class="btn btn-sm btn-ghost" data-block="${u.uid}" title="${blocked ? 'Débloquer' : 'Bloquer'}"><i class="fas ${blocked ? 'fa-lock-open' : 'fa-ban'}"></i></button>
+          </td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>
+    <p style="font-size:11px;color:var(--text-muted);margin-top:9px">200 premiers élèves affichés sur ${list.length} — affine avec la recherche.</p>`}`;
+  $('uSearch').addEventListener('input', (e) => { state.userFilters.q = e.target.value; renderUsers(); const s = $('uSearch'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); });
+  $('uRole').addEventListener('change', (e) => { state.userFilters.role = e.target.value; renderUsers(); });
+  $('uPrem').addEventListener('change', (e) => { state.userFilters.premium = e.target.value; renderUsers(); });
+  el.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', () => userDetail(b.dataset.detail)));
+  el.querySelectorAll('[data-gift]').forEach((b) => b.addEventListener('click', () => giftModal(b.dataset.gift)));
+  el.querySelectorAll('[data-revoke]').forEach((b) => b.addEventListener('click', () => revokePrem(b.dataset.revoke)));
+  el.querySelectorAll('[data-block]').forEach((b) => b.addEventListener('click', () => blockUser(b.dataset.block)));
+}
+
+async function giftModal(uid) {
+  const u = state.users.find((x) => x.uid === uid) || { email: uid };
+  openModal(`
+    <div class="modal-head"><div class="modal-title">Offrir Premium</div>
+      <button class="modal-close" data-close-modal><i class="fas fa-times"></i></button></div>
+    <p style="font-size:13px;color:var(--text-dim);margin-bottom:14px">${esc(fullName(u))} — ${esc(u.email || '')}</p>
+    <div class="frm">
+      <div class="fld"><label>Durée du cadeau</label>
+        <select id="giftMonths">
+          <option value="1">1 mois</option>
+          <option value="3">3 mois</option>
+          <option value="6">6 mois</option>
+          <option value="12">12 mois (1 an)</option>
+        </select>
+        <div class="hint">Premium activé immédiatement, prolongé de la durée choisie si déjà actif.</div>
+      </div>
+      <button class="btn btn-block" id="giftGo"><i class="fas fa-gift"></i> Activer le cadeau</button>
+    </div>`);
+  $('giftGo').onclick = async () => {
+    const months = Number($('giftMonths').value);
+    try {
+      await callApi('giftPremium', { uid, months });
+      toast(`Premium offert : ${months} mois`, 'success');
+      closeModal();
+      logAction('gift_premium', uid, { months });
+      loadView(state.currentView);
+    } catch (e) { toast(e.message, 'error'); }
+  };
+}
+async function revokePrem(uid) {
+  if (!(await confirmBox('Retirer Premium', 'Premium sera désactivé immédiatement pour cet élève.', 'Retirer', true))) return;
+  try { await callApi('revokePremium', { uid }); toast('Premium retiré', 'success'); loadView(state.currentView); }
+  catch (e) { toast(e.message, 'error'); }
+}
+async function blockUser(uid) {
+  const u = state.users.find((x) => x.uid === uid);
+  const blocked = u && u.accountStatus === 'blocked';
+  if (!(await confirmBox(blocked ? 'Débloquer le compte' : 'Bloquer le compte', blocked ? "L'élève retrouvera l'accès complet." : "L'élève perdra l'accès au site.", blocked ? 'Débloquer' : 'Bloquer', !blocked))) return;
+  try { await callApi('toggleBlockUser', { uid }); toast(blocked ? 'Compte débloqué' : 'Compte bloqué', 'success'); loadView(state.currentView); }
+  catch (e) { toast(e.message, 'error'); }
+}
 
 // ════════════════════════════════════════════════════════════════
-// VUE 6 — FINANCES (✅ v9.3 — fusion : héberge aussi l'historique des
-// achats manuels ; le formulaire de saisie a disparu, chaque activation
-// d'une demande archive automatiquement la transaction)
+// VUE 6 (menu) — FINANCES : transactions, expirations, charts
 // ════════════════════════════════════════════════════════════════
 async function loadFinance() {
   const el = $('view-finance');
@@ -1085,13 +1428,13 @@ async function loadFinance() {
   const mrr = monthly * PRICES.monthly + annual * PRICES.annual;
   const manualTotal = state.purchases.reduce((a, p) => a + (p.amount || 0), 0);
   const expSoon = prem.filter((u) => { const e = toDate(u.subscriptionEndDate); return e && e.getTime() - Date.now() < 7 * 86400000; });
-  /* ✅ v9.3 — en attente = webhook + demandes manuelles (WhatsApp) */
   const pending = state.users.filter((u) => isPendingUser(u));
   const pendingValue = pending.reduce((a, u) => a + (Number(uPrice(u)) || (uPlan(u) === 'annual' ? PRICES.annual : PRICES.monthly)), 0);
   const now = new Date();
   const monthTotal = state.purchases.filter((p) => { const d = toDate(p.createdAt); return d && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); })
     .reduce((a, p) => a + (p.amount || 0), 0);
   el.innerHTML = `
+    <p class="view-sub">Chaque activation (demande WhatsApp, pack ou abonnement) s'archive ici automatiquement — zéro saisie manuelle.</p>
     <div class="kpis">
       <div class="kpi green"><div class="k-num">${fmtF(mrr)}</div><div class="k-lbl"><i class="fas fa-rotate"></i> Valeur abonnements actifs / période</div></div>
       <div class="kpi"><div class="k-num">${monthly}</div><div class="k-lbl"><i class="fas fa-calendar"></i> Mensuels × ${fmtNum(PRICES.monthly)} F</div></div>
@@ -1108,7 +1451,7 @@ async function loadFinance() {
         <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border-soft);font-size:12.5px">
           <div style="flex:1"><strong>${esc(fullName(u))}</strong>
             <div class="u-mail">${esc(u.email)} · ${esc(planLabel(u.subscriptionPlan))} · fin ${fmtDate(u.subscriptionEndDate)}</div></div>
-          ${uWhatsapp(u) ? `<a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="https://wa.me/${esc(String(uWhatsapp(u)).replace(/[^0-9]/g, ''))}?text=${encodeURIComponent('Bonjour ! Ton abonnement ARVEXA expire bientôt — veux-tu le renouveler ?')}"><i class="fab fa-whatsapp"></i></a>` : ''}
+          ${uWhatsapp(u) ? `<a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="${esc(waLink(uWhatsapp(u), 'Bonjour ! Ton abonnement ARVEXA expire bientôt — veux-tu le renouveler ?'))}"><i class="fab fa-whatsapp"></i></a>` : ''}
         </div>`).join('')}
     </div>` : ''}
     <div class="grid-2">
@@ -1118,13 +1461,13 @@ async function loadFinance() {
         <div class="chart-box"><canvas id="financeMonthlyChart"></canvas></div></div>
     </div>
     <div class="card">
-      <div class="card-head"><div class="card-title"><i class="fas fa-receipt"></i> Dernières transactions manuelles</div>
-        <span class="card-sub" id="finCountLbl">${state.purchases.length} transaction${state.purchases.length > 1 ? 's' : ''}</span></div>
-      ${state.purchases.length === 0 ? '<div class="empty">Aucune transaction pour l\'instant — chaque demande manuelle validée s\'archive ici automatiquement.</div>'
+      <div class="card-head"><div class="card-title"><i class="fas fa-receipt"></i> Dernières transactions</div>
+        <span class="card-sub">${state.purchases.length} transaction${state.purchases.length > 1 ? 's' : ''}</span></div>
+      ${state.purchases.length === 0 ? '<div class="empty">Aucune transaction pour l\'instant — chaque demande validée s\'archive ici automatiquement.</div>'
       : state.purchases.slice(0, 20).map((p) => `
         <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border-soft);font-size:12.5px">
           <span>${METHOD_EMOJI[p.method] || '💳'}</span>
-          <div style="flex:1"><strong>${esc(p.fullName || p.email)}</strong> <span style="color:var(--text-muted)">· ${esc(p.planLabel || planLabel(p.plan))}</span>
+          <div style="flex:1"><strong>${esc(p.fullName || p.email)}</strong> <span style="color:var(--text-muted)">· ${esc(p.planLabel || (p.title || p.kind === 'credits' ? 'Pack de requêtes' : planLabel(p.plan)))}</span>
             <div class="u-mail">${fmtDT(p.createdAt)}${p.reference ? ' · réf ' + esc(p.reference) : ''}${p.note ? ' · ' + esc(p.note) : ''}</div></div>
           <span class="mono-price">${fmtF(p.amount)}</span>
         </div>`).join('')}
@@ -1133,189 +1476,7 @@ async function loadFinance() {
 }
 
 // ════════════════════════════════════════════════════════════════
-// VUE 7 — ANALYTIQUE
-// ════════════════════════════════════════════════════════════════
-const ANALYTICS_RANGES = { today: 1, '7days': 7, '30days': 30, all: null };
-async function loadAnalytics() {
-  const el = $('view-analytics');
-  el.innerHTML = '<div class="skeleton"><i class="fas fa-spinner spin"></i> Chargement de l\'analytique…</div>';
-  const range = el.dataset.range || '7days';
-  const days = ANALYTICS_RANGES[range];
-  const startTs = days ? Date.now() - days * 86400000 : 0;
-  /* ✅ v9.3 — la rétention est chargée ICI (fusionnée dans l'analytique) */
-  const [aRes, hRes, rRes] = await Promise.all([
-    callApi('getAnalytics', { startTs, endTs: Date.now(), filter: 'all', includeAdmin: false }).catch((e) => ({ error: e.message })),
-    callApi('getAnalyticsHealth').catch(() => null),
-    callApi('getRetention').catch(() => null)
-  ]);
-  state.health = hRes;
-  state.retention = rRes;
-  if (aRes.error) { el.innerHTML = `<div class="card"><div class="empty"><i class="fas fa-triangle-exclamation"></i>Analytique indisponible : ${esc(aRes.error)}</div></div>`; return; }
-  state.analytics = aRes;
-  const s = aRes.summary || {};
-  const h = hRes?.health;
-  el.innerHTML = `
-    ${h ? `<div class="health ${h.status === 'ok' ? 'ok' : h.status === 'warning' ? 'warn' : 'dead'}">
-      <i class="fas ${h.status === 'ok' ? 'fa-circle-check' : 'fa-triangle-exclamation'}"></i>
-      <div><strong>Suivi : ${esc(h.message || h.status)}</strong>${h.lastClientWriteBy ? ' — dernière donnée ' + esc(h.lastClientWriteBy) + ' (' + relTxt(h.lastClientWriteAt) + ')' : ''}</div>
-      <button class="btn btn-sm btn-ghost" style="margin-left:auto" id="healthRecheck">Revérifier</button>
-    </div>` : ''}
-    <div class="toolbar">
-      <select id="anRange">
-        <option value="today" ${range === 'today' ? 'selected' : ''}>Aujourd'hui</option>
-        <option value="7days" ${range === '7days' ? 'selected' : ''}>7 derniers jours</option>
-        <option value="30days" ${range === '30days' ? 'selected' : ''}>30 derniers jours</option>
-        <option value="all" ${range === 'all' ? 'selected' : ''}>Tout le temps</option>
-      </select>
-      <button class="btn btn-sm btn-ghost" id="anExport"><i class="fas fa-file-csv"></i> Export CSV</button>
-      <span class="count">${(aRes.allUsers || []).length} élèves suivis sur la période</span>
-    </div>
-    <div class="kpis">
-      <div class="kpi"><div class="k-num">${fmtNum(s.totalViews)}</div><div class="k-lbl"><i class="fas fa-eye"></i> Vues pages</div></div>
-      <div class="kpi green"><div class="k-num">${fmtNum(s.totalStudyMin)}<small> min</small></div><div class="k-lbl"><i class="fas fa-stopwatch"></i> Temps d\'étude</div></div>
-      <div class="kpi gold"><div class="k-num">${fmtNum(s.totalSections)}</div><div class="k-lbl"><i class="fas fa-file-lines"></i> Sections résumées</div></div>
-      <div class="kpi blue"><div class="k-num">${fmtNum(s.uniqueUsers)}</div><div class="k-lbl"><i class="fas fa-users"></i> Élèves actifs</div></div>
-      <div class="kpi"><div class="k-num">${fmtNum(s.avgTimePerUser)}<small> s</small></div><div class="k-lbl"><i class="fas fa-user-clock"></i> Moy. / élève</div></div>
-      ${s.mostActiveDay ? `<div class="kpi"><div class="k-num" style="font-size:15px">${esc(s.mostActiveDay)}</div><div class="k-lbl"><i class="fas fa-fire"></i> Jour le plus actif (${esc(s.mostActiveDayCount || '')})</div></div>` : ''}
-    </div>
-    <div class="grid-2">
-      <div class="card"><div class="card-head"><div class="card-title"><i class="fas fa-mobile-screen"></i> Appareils</div></div>
-        <div class="chart-box"><canvas id="devicesChart"></canvas></div></div>
-      <div class="card"><div class="card-head"><div class="card-title"><i class="fas fa-chart-line"></i> Activité par jour</div></div>
-        <div class="chart-box"><canvas id="byDateChart"></canvas></div></div>
-    </div>
-    <div class="grid-2">
-      <div class="card"><div class="card-head"><div class="card-title"><i class="fas fa-ranking-star"></i> Élèves les plus actifs</div></div>
-        ${(aRes.topUsers || []).slice(0, 12).map((u, i) => `
-          <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border-soft)">
-            <span style="width:22px;color:var(--text-muted);font-size:11px">${i + 1}</span>
-            <div style="flex:1;min-width:0">
-              <div class="u-name" style="font-size:12.5px">${esc(u.name)}</div>
-              <div class="u-mail">${fmtMin(u.totalTime)} · ${u.views} vues · ${u.sections || 0} sections${u.device ? ' · ' + esc(u.device) : ''}${u.lastSeenDaysAgo !== null && u.lastSeenDaysAgo !== undefined ? ' · vu il y a ' + u.lastSeenDaysAgo + ' j' : ''}</div>
-            </div>
-            <button class="btn btn-sm btn-ghost" data-detail-uid="${esc(u.uid)}"><i class="fas fa-eye"></i></button>
-          </div>`).join('') || '<div class="empty">Aucune activité sur la période.</div>'}
-      </div>
-      <div>
-        <div class="card"><div class="card-head"><div class="card-title"><i class="fas fa-file-lines"></i> Contenus préférés</div></div>
-          ${barsFor(aRes.topContents)}</div>
-        <div class="card"><div class="card-head"><div class="card-title"><i class="fas fa-hand-pointer"></i> Fonctions préférées</div></div>
-          ${barsFor(aRes.topFeatures)}</div>
-      </div>
-    </div>
-    ${rRes ? retentionSectionHtml(rRes) : ''}`;
-  $('anRange').addEventListener('change', (e) => { el.dataset.range = e.target.value; loadAnalytics(); });
-  const rb = $('healthRecheck'); if (rb) rb.addEventListener('click', () => loadAnalytics());
-  $('anExport').addEventListener('click', exportAnalyticsCsv);
-  el.querySelectorAll('[data-detail-uid]').forEach((b) => b.addEventListener('click', () => userDetail(b.dataset.detailUid)));
-  renderCharts();
-}
-function barsFor(map) {
-  const entries = Object.entries(map || {});
-  if (!entries.length) return '<div class="empty">Pas encore de données.</div>';
-  const max = Math.max(...entries.map(([, v]) => v));
-  return entries.slice(0, 7).map(([k, v]) => `
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-      <span style="flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(String(k).replace(/^contents\./, '').replace(/^subject_/, ''))}</span>
-      <div class="mini-bar" style="width:110px"><div style="width:${Math.round(v / max * 100)}%"></div></div>
-      <span style="width:34px;text-align:right;font-size:11.5px;color:var(--text-dim)">${v}</span>
-    </div>`).join('');
-}
-function exportAnalyticsCsv() {
-  const users = state.analytics?.allUsers || [];
-  if (!users.length) return toast('Rien à exporter', 'error');
-  const rows = [['nom', 'email', 'temps_s', 'vues', 'sections', 'minutes_etude', 'jours_actifs', 'dernier_acces', 'appareil', 'matiere_preferee']];
-  users.forEach((u) => rows.push([u.name, u.email, u.totalTime, u.views, u.sections, u.studyMin, u.daysActive, u.lastSeen || '', u.device || '', u.topContent || '']));
-  const csv = rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = 'arvexa_analytics.csv';
-  a.click();
-  toast('Export CSV téléchargé', 'success');
-}
-
-/* ✅ v9.3 — RÉTENTION : fusionnée dans l'Analytique (plus de vue
-   séparée). La section s'ajoute en bas de la page Analytique. */
-function retentionSectionHtml(res) {
-  const b = res.buckets || {};
-  return `
-    <div class="kpis" style="margin-top:16px">
-      <div class="kpi green"><div class="k-num">${fmtNum(b.active1 || 0)}</div><div class="k-lbl"><i class="fas fa-bolt"></i> Actifs 24 h</div></div>
-      <div class="kpi green"><div class="k-num">${fmtNum(b.active7 || 0)}</div><div class="k-lbl"><i class="fas fa-calendar-week"></i> Actifs 7 j</div></div>
-      <div class="kpi gold"><div class="k-num">${res.retained7 ?? '—'}<small> %</small></div><div class="k-lbl"><i class="fas fa-heart-pulse"></i> Rétention 7 j</div></div>
-      <div class="kpi gold"><div class="k-num">${res.retained30 ?? '—'}<small> %</small></div><div class="k-lbl"><i class="fas fa-heart"></i> Rétention 30 j</div></div>
-      <div class="kpi red"><div class="k-num">${fmtNum(b.atRisk || 0)}</div><div class="k-lbl"><i class="fas fa-triangle-exclamation"></i> À risque (31-60 j)</div></div>
-      <div class="kpi red"><div class="k-num">${fmtNum(b.lost || 0)}</div><div class="k-lbl"><i class="fas fa-user-slash"></i> Perdus (> 60 j)</div></div>
-      <div class="kpi"><div class="k-num">${fmtNum(b.neverSeen || 0)}</div><div class="k-lbl"><i class="fas fa-eye-slash"></i> Jamais vus</div></div>
-    </div>
-    <div class="card">
-      <div class="card-head"><div class="card-title"><i class="fas fa-hourglass-half"></i> Élèves par inactivité</div>
-        <span class="card-sub">du plus récent au plus ancien — clique pour ouvrir la fiche</span></div>
-      <div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>Élève</th><th>Dernier accès</th><th>Inactivité</th><th>Temps cumulé</th><th>Sections</th><th>Statut</th></tr></thead>
-        <tbody>${(res.users || []).slice(0, 120).map((r) => `
-          <tr style="cursor:pointer" data-detail-uid="${esc(r.uid)}">
-            <td><div class="u-name">${esc(r.name)}</div><div class="u-mail">${esc(r.email || '')}</div></td>
-            <td>${fmtDate(r.lastSeenDate || r.lastSeen)}</td>
-            <td>${r.daysInactive ?? '—'} j</td>
-            <td>${fmtMin(r.totalTime || 0)}</td>
-            <td>${fmtNum(r.sections || 0)}</td>
-            <td>${r.status === 'active' ? '<span class="badge b-green">actif</span>' : r.status === 'atRisk' ? '<span class="badge b-red">à risque</span>' : r.status === 'lost' ? '<span class="badge b-gray">perdu</span>' : r.status === 'neverSeen' ? '<span class="badge b-gray">jamais vu</span>' : '<span class="badge b-blue">récent</span>'}</td>
-          </tr>`).join('')}</tbody>
-      </table></div>
-    </div>`;
-}
-/* les lignes data-detail-uid (élèves les plus actifs + inactivité) sont
-   liées globalement à la fin de loadAnalytics */
-
-// ════════════════════════════════════════════════════════════════
-// VUE 9 — MODÉRATION
-// ════════════════════════════════════════════════════════════════
-async function loadModeration() {
-  const el = $('view-moderation');
-  el.innerHTML = '<div class="skeleton"><i class="fas fa-spinner spin"></i> Chargement…</div>';
-  const res = await callApi('getBanned');
-  state.banned = res.banned || [];
-  const blocked = state.users.length ? state.users.filter((u) => u.accountStatus === 'blocked') : [];
-  if (!state.users.length) { try { const r = await callApi('getUsers', { pageSize: 500 }); state.users = r.users || []; } catch (e) {} }
-  const blockedNow = state.users.filter((u) => u.accountStatus === 'blocked');
-  el.innerHTML = `
-    <div class="kpis">
-      <div class="kpi red"><div class="k-num">${state.banned.length}</div><div class="k-lbl"><i class="fas fa-ban"></i> Comptes bannis (auth)</div></div>
-      <div class="kpi red"><div class="k-num">${blockedNow.length}</div><div class="k-lbl"><i class="fas fa-lock"></i> Comptes bloqués (site)</div></div>
-    </div>
-    <div class="card">
-      <div class="card-head"><div class="card-title"><i class="fas fa-ban"></i> Bannis</div></div>
-      ${state.banned.length === 0 ? '<div class="empty"><i class="fas fa-shield-heart"></i>Aucun compte banni — la communauté est saine.</div>' : `
-      <div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>Compte</th><th>Email</th><th>Banni le</th><th></th></tr></thead>
-        <tbody>${state.banned.map((b) => `
-          <tr><td>${esc(b.fullName || b.name || b.uid || '—')}</td><td class="mono">${esc(b.email || b.uid || '—')}</td>
-          <td>${fmtDate(b.bannedAt)}</td>
-          <td><button class="btn btn-sm" data-unban="${esc(b.uid || b.id)}">Débannir</button></td></tr>`).join('')}</tbody>
-      </table></div>`}
-    </div>
-    <div class="card">
-      <div class="card-head"><div class="card-title"><i class="fas fa-lock"></i> Bloqués côté site</div>
-        <span class="card-sub">blocage réversible depuis la liste des élèves</span></div>
-      ${blockedNow.length === 0 ? '<div class="empty">Aucun compte bloqué.</div>' : `
-      <div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>Élève</th><th>Email</th><th></th></tr></thead>
-        <tbody>${blockedNow.map((u) => `
-          <tr><td>${esc(fullName(u))}</td><td>${esc(u.email)}</td>
-          <td><button class="btn btn-sm" data-block="${u.uid}">Débloquer</button></td></tr>`).join('')}</tbody>
-      </table></div>`}
-    </div>`;
-  el.querySelectorAll('[data-unban]').forEach((b) => b.addEventListener('click', async () => {
-    if (!(await confirmBox('Débannir', 'Le compte pourra se reconnecter normalement.', 'Débannir'))) return;
-    try { await callApi('unbanUser', { uid: b.dataset.unban }); toast('Compte débanni', 'success'); loadModeration(); }
-    catch (e) { toast(e.message, 'error'); }
-  }));
-  el.querySelectorAll('[data-block]').forEach((b) => b.addEventListener('click', () => blockUser(b.dataset.block)));
-}
-
-// ════════════════════════════════════════════════════════════════
-// VUE 10 — NOTIFICATIONS
+// VUE 7 (menu) — NOTIFICATIONS : envoi ciblé + historique
 // ════════════════════════════════════════════════════════════════
 async function loadNotifications() {
   const el = $('view-notifications');
@@ -1377,6 +1538,7 @@ async function loadNotifHistory() {
     const res = await callApi('getNotificationHistory');
     state.notifHistory = res.history || [];
     const el = $('notifHistory');
+    if (!el) return;
     el.innerHTML = state.notifHistory.length === 0 ? '<div class="empty">Aucune notification envoyée.</div>' :
       state.notifHistory.slice(0, 15).map((n) => `
         <div style="padding:9px 0;border-bottom:1px solid var(--border-soft)">
@@ -1384,125 +1546,11 @@ async function loadNotifHistory() {
           <div class="u-mail">${esc(n.message || n.body || '')}</div>
           <div class="u-mail" style="margin-top:3px">${fmtDT(n.createdAt)} · cible : ${esc(n.target || n.targetLabel || '—')}${n.count ? ' · ' + n.count + ' comptes' : ''}</div>
         </div>`).join('');
-  } catch (e) { $('notifHistory').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  } catch (e) { const el = $('notifHistory'); if (el) el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 
 // ════════════════════════════════════════════════════════════════
-// VUE 11 — CODES PROMO
-// ════════════════════════════════════════════════════════════════
-async function loadPromo() {
-  const el = $('view-promo');
-  const res = await callApi('getPromos');
-  state.promos = res.promos || [];
-  el.innerHTML = `
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-head"><div class="card-title"><i class="fas fa-plus"></i> Créer un code promo</div></div>
-        <div class="frm">
-          <div class="fld"><label>Code *</label><input type="text" id="pCode" placeholder="BAC2026" style="text-transform:uppercase">
-            <div class="hint">Format conseillé : 6 caractères après le tiret (PROMO-XXXXXX) — mais libre.</div></div>
-          <div class="fld"><label>Réduction (%) *</label><input type="number" id="pDisc" min="1" max="100" placeholder="10"></div>
-          <button class="btn btn-block" id="pCreate"><i class="fas fa-plus"></i> Créer</button>
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-head"><div class="card-title"><i class="fas fa-ticket"></i> Codes actifs (${state.promos.length})</div></div>
-        ${state.promos.length === 0 ? '<div class="empty">Aucun code promo.</div>' : `
-        <div class="tbl-wrap"><table class="tbl">
-          <thead><tr><th>Code</th><th>Réduction</th><th>Créé</th><th></th></tr></thead>
-          <tbody>${state.promos.map((p) => `
-            <tr><td class="mono"><strong>${esc(p.code || p.id)}</strong></td><td>${p.discount ?? '—'} %</td>
-            <td>${fmtDate(p.createdAt)}</td>
-            <td><button class="btn btn-sm btn-red" data-delpromo="${esc(p.id)}"><i class="fas fa-trash"></i></button></td></tr>`).join('')}</tbody>
-        </table></div>`}
-      </div>
-    </div>`;
-  $('pCreate').addEventListener('click', async () => {
-    const code = $('pCode').value.trim().toUpperCase();
-    const discount = Number($('pDisc').value);
-    if (!code) return toast('Code requis', 'error');
-    if (!discount || discount < 1 || discount > 100) return toast('Réduction invalide', 'error');
-    try { await callApi('createPromo', { code, discount }); toast('Code créé : ' + code, 'success'); loadPromo(); }
-    catch (e) { toast(e.message, 'error'); }
-  });
-  el.querySelectorAll('[data-delpromo]').forEach((b) => b.addEventListener('click', async () => {
-    if (!(await confirmBox('Supprimer le code', 'Le code ne pourra plus être utilisé.', 'Supprimer', true))) return;
-    try { await callApi('deletePromo', { id: b.dataset.delpromo }); toast('Code supprimé', 'success'); loadPromo(); }
-    catch (e) { toast(e.message, 'error'); }
-  }));
-}
-
-// ════════════════════════════════════════════════════════════════
-// VUE 12 — AVIS
-// ════════════════════════════════════════════════════════════════
-async function loadAvis() {
-  const el = $('view-avis');
-  el.innerHTML = '<div class="skeleton"><i class="fas fa-spinner spin"></i> Chargement des avis…</div>';
-  const res = await callApi('getAvis');
-  state.avis = res.avis || [];
-  const avg = state.avis.length ? (state.avis.reduce((a, v) => a + (Number(v.note || v.rating) || 0), 0) / state.avis.length).toFixed(1) : '—';
-  const cats = { general: 'Général', bug: 'Bug', suggestion: 'Suggestion', contenu: 'Contenu', autre: 'Autre' };
-  el.innerHTML = `
-    <div class="kpis">
-      <div class="kpi gold"><div class="k-num">${avg}<small>/5</small></div><div class="k-lbl"><i class="fas fa-star"></i> Note moyenne</div></div>
-      <div class="kpi"><div class="k-num">${state.avis.length}</div><div class="k-lbl"><i class="fas fa-comments"></i> Avis reçus</div></div>
-      <div class="kpi red"><div class="k-num">${state.avis.filter((v) => (v.categorie || v.category) === 'bug').length}</div><div class="k-lbl"><i class="fas fa-bug"></i> Bugs signalés</div></div>
-    </div>
-    <div class="card">
-      <div class="card-head"><div class="card-title"><i class="fas fa-comment-dots"></i> Tous les avis</div></div>
-      ${state.avis.length === 0 ? '<div class="empty">Aucun avis pour le moment.</div>' : state.avis.map((v) => `
-        <div style="padding:11px 0;border-bottom:1px solid var(--border-soft)">
-          <div style="display:flex;align-items:center;gap:8px">
-            <strong style="font-size:12.5px">${esc(v.fullName || v.name || v.email || 'Anonyme')}</strong>
-            <span class="badge b-gold">${'★'.repeat(Math.min(5, Number(v.note || v.rating) || 0)) || '—'}</span>
-            <span class="badge b-gray">${esc(cats[v.categorie || v.category] || v.categorie || '—')}</span>
-            <span class="u-mail" style="margin-left:auto">${fmtDate(v.createdAt)}</span>
-          </div>
-          <div style="font-size:12.5px;color:var(--text-dim);margin-top:5px">${esc(v.message || v.text || '—')}</div>
-        </div>`).join('')}
-    </div>`;
-}
-
-// ════════════════════════════════════════════════════════════════
-// VUE 13 — CODES RESET
-// ════════════════════════════════════════════════════════════════
-async function loadResets() {
-  const el = $('view-resets');
-  el.innerHTML = '<div class="skeleton"><i class="fas fa-spinner spin"></i> Chargement des demandes…</div>';
-  const res = await callApi('getPasswordResets');
-  const rows = res.requests || [];
-  el.innerHTML = `
-    <div class="card">
-      <div class="card-head"><div>
-        <div class="card-title"><i class="fas fa-key"></i> Demandes de réinitialisation</div>
-        <div class="card-sub">Les emails finissent souvent en spam — transmets le code par WhatsApp en un clic.</div>
-      </div></div>
-      ${rows.length === 0 ? '<div class="empty"><i class="fas fa-key"></i>Aucune demande en cours.</div>' : `
-      <div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>Email</th><th>Code</th><th>Demander</th><th>Expire dans</th><th>Transmettre</th></tr></thead>
-        <tbody>${rows.map((r) => {
-          const mins = r.expiresAt ? Math.max(0, Math.round((toDate(r.expiresAt)?.getTime() - Date.now()) / 60000)) : null;
-          const wa = r.whatsapp || r.phone;
-          return `<tr>
-            <td>${esc(r.email || '—')}</td>
-            <td class="mono"><strong>${esc(r.code || '—')}</strong></td>
-            <td>${fmtDT(r.createdAt)}</td>
-            <td>${mins === null ? '—' : mins + ' min'}</td>
-            <td class="actions">
-              <button class="btn btn-sm btn-ghost" data-copy="${esc(r.code || '')}"><i class="fas fa-copy"></i></button>
-              ${wa ? `<a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="https://wa.me/${esc(String(wa).replace(/[^0-9]/g, ''))}?text=${encodeURIComponent('Bonjour ! Ton code de réinitialisation ARVEXA est : ' + (r.code || ''))}"><i class="fab fa-whatsapp"></i></a>` : '<span class="u-mail">pas de numéro</span>'}
-            </td>
-          </tr>`;
-        }).join('')}</tbody>
-      </table></div>`}
-    </div>`;
-  el.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(b.dataset.copy); toast('Code copié', 'success', 1800); } catch (e) {}
-  }));
-}
-
-// ════════════════════════════════════════════════════════════════
-// VUE 14 — JOURNAL
+// VUE 8 (menu) — JOURNAL
 // ════════════════════════════════════════════════════════════════
 async function loadLogs() {
   const el = $('view-logs');
@@ -1528,7 +1576,7 @@ async function loadLogs() {
 }
 
 // ════════════════════════════════════════════════════════════════
-// VUE 15 — RÉGLAGES
+// VUE 9 (menu) — RÉGLAGES : maintenance + session
 // ════════════════════════════════════════════════════════════════
 async function loadSettings() {
   const el = $('view-settings');
@@ -1542,7 +1590,7 @@ async function loadSettings() {
     <div class="grid-2">
       <div class="card">
         <div class="card-head"><div class="card-title"><i class="fas fa-screwdriver-wrench"></i> Maintenance du site</div></div>
-        <p style="font-size:12.5px;color:var(--text-dim);margin-bottom:14px">En mode maintenance, les élèves voient un écran d'attente. La console admin reste accessible.</p>
+        <p style="font-size:12.5px;color:var(--text-dim);margin-bottom:14px">En mode maintenance, les élèves voient un écran d'attente. La console reste accessible.</p>
         <div style="display:flex;align-items:center;gap:12px">
           <span class="badge ${maint === true ? 'b-red' : maint === false ? 'b-green' : 'b-gray'}">${maint === true ? 'ACTIVÉ' : maint === false ? 'DÉSACTIVÉ' : 'inconnu'}</span>
           <button class="btn btn-sm ${maint === true ? 'btn-green' : 'btn-red'}" id="maintBtn">${maint === true ? 'Désactiver' : 'Activer'}</button>
@@ -1553,12 +1601,14 @@ async function loadSettings() {
         <dl class="kv">
           <dt>Connecté</dt><dd>${esc(state.user?.email || '—')}</dd>
           <dt>Rôle</dt><dd>${esc(state.userData?.role || 'admin')}</dd>
-          <dt>Console</dt><dd>v3.1</dd>
+          <dt>Console</dt><dd>v4.0 — Contrôle financier</dd>
+          <dt>Sécurité</dt><dd>auto-verrouillage 30 min</dd>
           <dt>Site</dt><dd><a href="https://arvexa-academy.vercel.app" target="_blank" rel="noopener" style="color:var(--accent-bright)">arvexa-academy.vercel.app</a></dd>
         </dl>
-        <button class="btn btn-red btn-sm" style="margin-top:14px" onclick="window.__adminLogout()"><i class="fas fa-right-from-bracket"></i> Déconnexion</button>
+        <button class="btn btn-red btn-sm" style="margin-top:14px" id="setLogout"><i class="fas fa-right-from-bracket"></i> Déconnexion</button>
       </div>
     </div>`;
+  $('setLogout').addEventListener('click', () => window.__adminLogout());
   $('maintBtn').addEventListener('click', async () => {
     const target = !(maint === true);
     if (!(await confirmBox(target ? 'Activer la maintenance' : 'Désactiver la maintenance', target ? 'Les élèves verront un écran de maintenance.' : 'Le site redevient accessible à tous.', 'Confirmer'))) return;
@@ -1568,7 +1618,7 @@ async function loadSettings() {
 }
 
 // ════════════════════════════════════════════════════════════════
-// FICHE ÉLÈVE (modale) — profil + abonnement + engagement async
+// FICHE ÉLÈVE (modale) — profil + abonnement + demande de pack
 // ════════════════════════════════════════════════════════════════
 async function userDetail(uid) {
   const u = state.users.find((x) => x.uid === uid);
@@ -1583,10 +1633,10 @@ async function userDetail(uid) {
       <dt>Établissement</dt><dd>${esc(u.establishment || '—')}</dd>
       <dt>Niveau</dt><dd>${esc(u.classId || '—')}</dd>
       <dt>Inscrit le</dt><dd>${fmtDate(u.createdAt)}</dd>
-      <dt>Dernière connexion</dt><dd>${fmtDT(u.lastLogin)}</dd>
       <dt>Statut</dt><dd>${u.accountStatus === 'blocked' ? '<span class="badge b-red">bloqué</span>' : '<span class="badge b-green">actif</span>'}</dd>
       <dt>Abonnement</dt><dd>${prem ? '<span class="badge b-gold">' + esc(planLabel(uPlan(u))) + ' jusqu\'au ' + fmtDate(u.subscriptionEndDate) + '</span>' : '<span class="badge b-gray">gratuit</span>'}${isPendingUser(u) ? ' <span class="badge b-red">demande en attente</span>' : ''}</dd>
-      ${u.manualPaymentRequest ? `<dt>Demande manuelle</dt><dd><span class="badge ${u.manualPaymentRequest.status === 'pending' ? 'b-red' : u.manualPaymentRequest.status === 'approved' ? 'b-green' : 'b-gray'}">${esc(u.manualPaymentRequest.status || 'pending')}</span> · ${esc(planLabel(u.manualPaymentRequest.plan))} · ${u.manualPaymentRequest.price ? fmtF(u.manualPaymentRequest.price) : '—'}${u.manualPaymentRequest.updatedAt ? ' · ' + fmtDT(u.manualPaymentRequest.updatedAt) : ''}</dd>` : ''}
+      ${u.manualPaymentRequest ? `<dt>Demande abonnement</dt><dd><span class="badge ${u.manualPaymentRequest.status === 'pending' ? 'b-red' : u.manualPaymentRequest.status === 'approved' ? 'b-green' : 'b-gray'}">${esc(u.manualPaymentRequest.status || 'pending')}</span> · ${esc(planLabel(u.manualPaymentRequest.plan))} · ${u.manualPaymentRequest.price ? fmtF(u.manualPaymentRequest.price) : '—'}${u.manualPaymentRequest.updatedAt ? ' · ' + fmtDT(u.manualPaymentRequest.updatedAt) : ''}</dd>` : ''}
+      ${u.manualPackRequest ? `<dt>Demande de pack</dt><dd><span class="badge ${hasPackPending(u) ? 'b-red' : 'b-green'}">${esc(u.manualPackRequest.status || 'pending')}</span> · ${esc(u.manualPackRequest.title || u.manualPackRequest.packId || '—')} · ${u.manualPackRequest.price ? fmtF(u.manualPackRequest.price) : '—'}${u.manualPackRequest.updatedAt ? ' · ' + fmtDT(u.manualPackRequest.updatedAt) : ''}</dd>` : ''}
       <dt>Push</dt><dd>${u.hasFcmToken ? '<span class="badge b-green">token actif</span>' : '<span class="badge b-gray">aucun token</span>'}</dd>
     </dl>
     <div class="sec-title">Actions</div>
@@ -1594,42 +1644,10 @@ async function userDetail(uid) {
       <button class="btn btn-sm" id="udGift"><i class="fas fa-gift"></i> Offrir Premium</button>
       ${prem ? '<button class="btn btn-sm btn-ghost" id="udRevoke">Retirer Premium</button>' : ''}
       ${u.accountStatus === 'blocked' ? '<button class="btn btn-sm btn-green" id="udBlock">Débloquer</button>' : '<button class="btn btn-sm btn-red" id="udBlock">Bloquer</button>'}
-    </div>
-    <div class="sec-title">Activité sur ARVEXA</div>
-    <div id="udEngagement"><div class="skeleton"><i class="fas fa-spinner spin"></i> Analyse de l\'engagement…</div></div>`);
+    </div>`);
   $('udGift').onclick = () => giftModal(uid);
   const rv = $('udRevoke'); if (rv) rv.onclick = () => { closeModal(); revokePrem(uid); };
   $('udBlock').onclick = async () => { closeModal(); await blockUser(uid); };
-  try {
-    const d = await callApi('getUserDetail', { uid });
-    const eng = d.engagement || {};
-    const study = d.study || {};
-    const maxDate = Math.max(1, ...Object.values(d.byDate || {}).map((v) => Number(v.views || v) || 0));
-    const box = $('udEngagement');
-    if (box) box.innerHTML = `
-      <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
-        <div class="kpi"><div class="k-num">${fmtNum(eng.minutesTotal || 0)}<small> min</small></div><div class="k-lbl"><i class="fas fa-stopwatch"></i> Temps total</div></div>
-        <div class="kpi"><div class="k-num">${fmtNum(eng.views || 0)}</div><div class="k-lbl"><i class="fas fa-eye"></i> Vues</div></div>
-        <div class="kpi"><div class="k-num">${fmtNum(eng.sessions || 0)}</div><div class="k-lbl"><i class="fas fa-mobile"></i> Sessions</div></div>
-        <div class="kpi"><div class="k-num">${fmtNum(eng.daysActive || 0)}</div><div class="k-lbl"><i class="fas fa-calendar-check"></i> Jours actifs</div></div>
-        <div class="kpi gold"><div class="k-num">${fmtNum(study.sectionsCreated || 0)}</div><div class="k-lbl"><i class="fas fa-file-lines"></i> Sections résumées</div></div>
-      </div>
-      ${eng.lastSeenDaysAgo !== null && eng.lastSeenDaysAgo !== undefined ? `<p style="font-size:12px;color:var(--text-dim);margin-bottom:10px">Dernier accès : <strong>${relTxt(eng.lastSeen)}</strong> (${eng.lastSeenDaysAgo} j) · appareil : ${esc(eng.device || '—')} · moyenne : ${eng.avgSessionMin || 0} min/session</p>` : ''}
-      ${Object.keys(d.byDate || {}).length ? `<div class="mini-bar" style="margin-bottom:4px;opacity:.35"><div style="width:100%"></div></div>
-      <div style="display:flex;align-items:flex-end;gap:2px;height:56px;margin-bottom:12px">${Object.entries(d.byDate).slice(-30).map(([k, v]) => {
-        const h = Math.max(6, Math.round(((Number(v.views || v) || 0) / maxDate) * 56));
-        return `<div title="${esc(k)}" style="flex:1;height:${h}px;background:linear-gradient(180deg,var(--accent-bright),var(--accent));border-radius:2px;min-width:3px"></div>`;
-      }).join('')}</div>` : ''}
-      ${(d.topContents && Object.keys(d.topContents).length) ? `<div class="sec-title">Matières préférées</div>${barsFor(d.topContents)}` : ''}
-      ${(d.results && d.results.length) ? `<div class="sec-title">Derniers résultats</div>${d.results.slice(0, 5).map((r) => `
-        <div style="display:flex;gap:8px;align-items:center;font-size:12px;padding:5px 0">
-          <i class="fas fa-file-circle-check" style="color:var(--accent)"></i>
-          <span style="flex:1">${esc(r.title || r.subject || r.type || 'Résultat')}</span>
-          <strong style="color:${(Number(r.score) || 0) >= 10 ? 'var(--success-light)' : 'var(--danger-light)'}">${r.score ?? '—'}${r.score !== undefined && r.score !== null ? '/20' : ''}</strong>
-        </div>`).join('')}` : ''}`;
-  } catch (e) {
-    const box = $('udEngagement'); if (box) box.innerHTML = `<div class="empty">Engagement indisponible : ${esc(e.message)}</div>`;
-  }
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -1649,8 +1667,18 @@ function renderCharts() {
   const gold = '#E0B84A', green = '#3AB67E', blue = '#4AAFE0', red = '#E07A5F', dim = '#5A5A4A';
   const baseOpts = { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } } };
 
-  // Finances — camembert par moyen
-  const fc = $('financeChart');
+  // N'exporte que les canvas d'une vue ACTIVE (les deux vues coexistent
+  // dans le DOM — la vue inactive est display:none, Chart.js ne la peint pas).
+  const canvasInView = (id) => {
+    const c = $(id);
+    if (!c) return null;
+    const view = c.closest('.view');
+    if (view && !view.classList.contains('active')) return null;
+    return c;
+  };
+
+  // Encaissements par moyen
+  const fc = canvasInView('financeChart') || canvasInView('ctrlChartMethod');
   if (fc) {
     const byMethod = {};
     (state.purchases || []).forEach((p) => { byMethod[p.method || 'other'] = (byMethod[p.method || 'other'] || 0) + (p.amount || 0); });
@@ -1660,8 +1688,8 @@ function renderCharts() {
       options: { ...baseOpts, cutout: '62%' }
     });
   }
-  // Finances — barres par mois
-  const fm = $('financeMonthlyChart');
+  // Encaissements par mois
+  const fm = canvasInView('financeMonthlyChart') || canvasInView('ctrlChartMonths');
   if (fm) {
     const months = {};
     (state.purchases || []).forEach((p) => {
@@ -1673,26 +1701,6 @@ function renderCharts() {
     state.charts.financeMonthly = new Chart(fm, {
       type: 'bar',
       data: { labels: entries.map(([k]) => k), datasets: [{ data: entries.map(([, v]) => v), backgroundColor: gold, borderRadius: 6, label: 'Encaissé (F)' }] },
-      options: { ...baseOpts, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { color: t.grid } } } }
-    });
-  }
-  // Analytique — appareils
-  const dc = $('devicesChart');
-  if (dc && state.analytics?.byDevice) {
-    const bd = state.analytics.byDevice;
-    state.charts.devices = new Chart(dc, {
-      type: 'doughnut',
-      data: { labels: Object.keys(bd), datasets: [{ data: Object.values(bd), backgroundColor: [gold, green, blue, red, dim], borderWidth: 0 }] },
-      options: { ...baseOpts, cutout: '62%' }
-    });
-  }
-  // Analytique — activité par jour
-  const bc = $('byDateChart');
-  if (bc && state.analytics?.byDate && Object.keys(state.analytics.byDate).length) {
-    const entries = Object.entries(state.analytics.byDate).slice(-30);
-    state.charts.byDate = new Chart(bc, {
-      type: 'line',
-      data: { labels: entries.map(([k]) => k.slice(5)), datasets: [{ data: entries.map(([, v]) => Number(v.views || v) || 0), borderColor: gold, backgroundColor: 'rgba(224,184,74,.15)', fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2, label: 'Vues' }] },
       options: { ...baseOpts, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { color: t.grid } } } }
     });
   }
@@ -1715,6 +1723,7 @@ function listenToLiveNotifications() {
       const data = docSnap.data();
       lastNotifIds.add(docSnap.id);
       if (data.kind === 'subscription_request') { showLiveBanner('💳', 'Nouvelle demande Premium', `<strong>${esc(data.userName || 'Un utilisateur')}</strong> · ${esc(data.planLabel || 'Premium')} · ${data.price ? fmtF(data.price) : ''}`, () => setView('subs')); hasPending = true; }
+      else if (data.kind === 'pack_request') { showLiveBanner('🛒', 'Nouvelle demande de pack', `<strong>${esc(data.userEmail || 'Un élève')}</strong> · ${esc(data.packTitle || 'Pack')} · ${data.price ? fmtF(data.price) : ''}`, () => setView('marketplace')); hasPending = true; }
       else if (data.kind === 'new_signup') { showLiveBanner('🎉', 'Nouvelle inscription', `<strong>${esc(data.userName || 'Un élève')}</strong>${data.establishment ? ' · ' + esc(data.establishment) : ''}`, () => setView('users')); }
     });
     if (hasPending) $('bellDot').classList.add('show');
@@ -1754,7 +1763,7 @@ function playNotifSound() {
 }
 
 // ════════════════════════════════════════════════════════════════
-// TOKEN FCM ADMIN (push inscription / demande)
+// TOKEN FCM ADMIN (push inscription / demande / pack)
 // ════════════════════════════════════════════════════════════════
 async function registerAdminFcmToken() {
   try {

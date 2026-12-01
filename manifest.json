@@ -1,7 +1,7 @@
 {
   "name": "ARVEXA Admin — Console",
   "short_name": "ARVEXA Admin",
-  "description": "Console d'administration ARVEXA School",
+  "description": "Console de contrôle financier ARVEXA School",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -10,15 +10,40 @@
   "theme_color": "#0A0A0A",
   "lang": "fr",
   "dir": "ltr",
-  "categories": ["business", "productivity"],
+  "categories": [
+    "business",
+    "productivity"
+  ],
   "icons": [
-    { "src": "icon.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "Dashboard", "url": "./admin.html", "icons": [{ "src": "icon-admin-192.png", "sizes": "192x192" }] },
-    { "name": "Finance", "url": "./admin.html", "icons": [{ "src": "icon-admin-192.png", "sizes": "192x192" }] },
-    { "name": "Utilisateurs", "url": "./admin.html", "icons": [{ "src": "icon-admin-192.png", "sizes": "192x192" }] }
+    {
+      "name": "Contrôle financier",
+      "url": "./admin.html",
+      "icons": [
+        {
+          "src": "icon-admin-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }

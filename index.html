@@ -16,6 +16,16 @@
   <script src="register-sw.js" defer></script>
 
   <style>
+    /* ══════════════════════════════════════════════════════════════
+       ARVEXA ADMIN · PORTAIL DE CONNEXION — v4.0 (console « Contrôle
+       financier »). Design IDENTIQUE au site arvexa-academy.vercel.app
+       (mêmes variables, mêmes polices, même carte). Sécurité durcie :
+       · anti-brute-force local : 5 essais → verrouillage 60 s ;
+       · aucune trace du mot de passe (Firebase Auth gère tout) ;
+       · vérification du rôle admin AVANT d'entrer dans la console ;
+       · la console se déconnecte seule après 30 min d'inactivité.
+       Aucun backdrop-filter (règle anti ghosting Android du site v9.0).
+       ══════════════════════════════════════════════════════════════ */
     :root {
       --accent: #B8860B;
       --accent-bright: #E0B84A;
@@ -83,42 +93,48 @@
 
     h1 {
       font-family: 'Playfair Display', serif;
-      font-size: 24px;
+      font-size: 26px;
       font-weight: 700;
-      margin-bottom: 8px;
-      letter-spacing: -0.02em;
+      color: var(--text-light);
+      letter-spacing: 0.5px;
     }
-    h1 em { color: var(--accent-bright); font-style: italic; }
-
+    h1 em {
+      font-style: italic;
+      background: linear-gradient(90deg, var(--accent), var(--accent-bright));
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
     .sub {
-      color: var(--text-dim);
       font-size: 13px;
-      margin-bottom: 28px;
-      line-height: 1.5;
+      color: var(--text-dim);
+      margin: 6px 0 22px;
     }
 
     .card {
-      padding: 24px 20px;
       background: rgba(20, 20, 20, 0.85);
       border: 1px solid var(--card-border);
-      border-radius: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
+      border-radius: 18px;
+      padding: 24px 20px;
       text-align: left;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+      position: relative;
+    }
+    .card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 1px; border-radius: 18px 18px 0 0;
+      background: linear-gradient(90deg, transparent, rgba(224, 184, 74, 0.55), transparent);
     }
 
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
+    .field { margin-bottom: 16px; }
     .field label {
-      font-size: 12px;
-      font-weight: 600;
+      display: block;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
       color: var(--text-dim);
-      letter-spacing: 0.2px;
+      margin-bottom: 7px;
     }
 
     .input-wrap {
@@ -192,9 +208,26 @@
       line-height: 1.5;
       align-items: flex-start;
       gap: 8px;
+      margin-bottom: 14px;
     }
     .error-msg.show { display: flex; }
     .error-msg i { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+
+    .info-msg {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 9px;
+      background: rgba(74, 175, 224, 0.07);
+      border: 1px solid rgba(74, 175, 224, 0.22);
+      color: #7CC7EE;
+      font-size: 12.5px;
+      line-height: 1.5;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .info-msg.show { display: flex; }
+    .info-msg i { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
 
     .btn {
       display: inline-flex;
@@ -250,6 +283,15 @@
 
     @keyframes spin { to { transform: rotate(360deg); } }
 
+    .lock-note {
+      display: none;
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: var(--danger-light);
+      text-align: center;
+    }
+    .lock-note.show { display: block; }
+
     .back-link {
       display: inline-flex;
       align-items: center;
@@ -287,6 +329,17 @@
       text-align: center;
     }
 
+    .secure-note {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      margin-top: 16px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .secure-note i { color: var(--success-light); font-size: 11px; }
+
     @media (max-width: 480px) {
       .logo { width: 60px; height: 60px; font-size: 24px; }
       h1 { font-size: 22px; }
@@ -308,10 +361,14 @@
   <div class="wrap">
     <div class="logo">A</div>
     <h1>ARVEXA <em>Admin</em></h1>
-    <p class="sub">Connecte-toi avec ton compte administrateur</p>
+    <p class="sub">Contrôle financier — accès réservé au propriétaire</p>
 
     <!-- FORMULAIRE -->
     <div class="card" id="loginCard">
+      <div class="info-msg" id="infoMsg">
+        <i class="fas fa-circle-info"></i>
+        <span id="infoText">Session expirée par inactivité — reconnecte-toi.</span>
+      </div>
       <form id="loginForm" novalidate>
 
         <div class="field">
@@ -361,8 +418,10 @@
           <span class="btn-text">Se connecter</span>
           <span class="spinner"></span>
         </button>
+        <div class="lock-note" id="lockNote"></div>
 
       </form>
+      <div class="secure-note"><i class="fas fa-shield-halved"></i> Connexion chiffrée Firebase · console auto-verrouillée après 30 min</div>
     </div>
 
     <!-- ACCÈS REFUSÉ -->
@@ -377,7 +436,7 @@
       </button>
     </div>
 
-    <a href="https://arvexaschool.vercel.app" class="back-link">
+    <a href="https://arvexa-academy.vercel.app" class="back-link">
       <i class="fas fa-arrow-left"></i> Retour au site
     </a>
   </div>
@@ -394,7 +453,10 @@
 
   <script type="module">
   // ================================================================
-  // ADMIN LOGIN — Connexion directe sur admin-89.vercel.app
+  // ADMIN LOGIN v4.0 — portail sécurisé de la console « Contrôle
+  // financier ». Firebase Auth + vérification du rôle admin.
+  // Anti-brute-force local : après 5 échecs, verrouillage de 60 s
+  // (compteur en sessionStorage — fermé avec l'onglet).
   // ================================================================
 
   import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-app.js";
@@ -416,6 +478,10 @@
   // CONFIG
   // ═══════════════════════════════════════════════════════════════
   const ADMIN_EMAILS = ['gagneavecia@gmail.com'];
+
+  const MAX_ATTEMPTS = 5;
+  const LOCK_SECONDS = 60;
+  const LOCK_KEY = 'arvexa_admin_lock';
 
   const firebaseConfig = {
     apiKey: "AIzaSyDHscOXw3rLuhV6z1Cny-bdYCumqpnG7QE",
@@ -451,7 +517,71 @@
   const loginBtn = $('loginBtn');
   const errorMsg = $('errorMsg');
   const errorText = $('errorText');
+  const infoMsg = $('infoMsg');
+  const lockNote = $('lockNote');
   const deniedLogoutBtn = $('deniedLogoutBtn');
+
+  // ═══════════════════════════════════════════════════════════════
+  // ANTI-BRUTE-FORCE LOCAL
+  // ═══════════════════════════════════════════════════════════════
+  let attempts = 0;
+  let lockUntil = 0;
+  let lockTick = null;
+
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(LOCK_KEY) || 'null');
+    if (saved && typeof saved === 'object') {
+      attempts = Math.max(0, Number(saved.attempts) || 0);
+      lockUntil = Math.max(0, Number(saved.lockUntil) || 0);
+    }
+  } catch (e) {}
+
+  function persistLock() {
+    try { sessionStorage.setItem(LOCK_KEY, JSON.stringify({ attempts, lockUntil })); } catch (e) {}
+  }
+
+  function secondsLeft() {
+    return Math.max(0, Math.ceil((lockUntil - Date.now()) / 1000));
+  }
+
+  function registerFailure() {
+    attempts += 1;
+    if (attempts >= MAX_ATTEMPTS) {
+      lockUntil = Date.now() + LOCK_SECONDS * 1000;
+      attempts = 0;
+    }
+    persistLock();
+  }
+
+  function updateLockUi() {
+    const left = secondsLeft();
+    if (left > 0) {
+      loginBtn.disabled = true;
+      loginBtn.classList.add('loading');
+      lockNote.textContent = `Trop d'essais — nouvelle tentative possible dans ${left} s.`;
+      lockNote.classList.add('show');
+      if (!lockTick) {
+        lockTick = setInterval(() => {
+          const l = secondsLeft();
+          if (l <= 0) {
+            clearInterval(lockTick); lockTick = null;
+            loginBtn.classList.remove('loading');
+            lockNote.classList.remove('show');
+            updateLockUi();
+          } else {
+            lockNote.textContent = `Trop d'essais — nouvelle tentative possible dans ${l} s.`;
+          }
+        }, 1000);
+      }
+      return true;
+    }
+    if (!isSubmitting) {
+      loginBtn.disabled = false;
+      loginBtn.classList.remove('loading');
+      lockNote.classList.remove('show');
+    }
+    return false;
+  }
 
   // ═══════════════════════════════════════════════════════════════
   // UI HELPERS
@@ -467,8 +597,13 @@
     passwordWrap.classList.remove('is-error');
   }
 
+  function showInfo(message) {
+    $('infoText').textContent = message;
+    infoMsg.classList.add('show');
+  }
+
   function setLoading(loading) {
-    loginBtn.disabled = loading;
+    loginBtn.disabled = loading || secondsLeft() > 0;
     loginBtn.classList.toggle('loading', loading);
   }
 
@@ -483,6 +618,7 @@
     loginCard.style.display = 'block';
     hideError();
     setLoading(false);
+    updateLockUi();
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -530,6 +666,7 @@
   loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
+    if (secondsLeft() > 0) { updateLockUi(); return; }
 
     const email = emailInput.value.trim();
     const password = passwordInput.value;
@@ -558,19 +695,17 @@
       return;
     }
 
-    if (password.length < 6) {
-      passwordWrap.classList.add('is-error');
-      showError('Le mot de passe est trop court');
-      passwordInput.focus();
-      return;
-    }
-
     isSubmitting = true;
     setLoading(true);
 
     try {
       const credential = await signInWithEmailAndPassword(auth, email, password);
       const user = credential.user;
+
+      // ✅ Succès — on remet le compteur d'échecs à zéro
+      attempts = 0;
+      lockUntil = 0;
+      persistLock();
 
       // Vérifier le rôle admin
       const isAdmin = await checkIsAdmin(user);
@@ -587,7 +722,8 @@
       redirectToConsole();
 
     } catch (error) {
-      console.error('Erreur login:', error);
+      console.error('Erreur login:', error.code || error.message);
+      registerFailure();
 
       let message = 'Une erreur est survenue. Réessaie.';
 
@@ -613,9 +749,15 @@
           message = error.message || message;
       }
 
+      const left = MAX_ATTEMPTS - (secondsLeft() > 0 ? 0 : attempts);
+      if (left > 0 && left <= MAX_ATTEMPTS - 2) {
+        message += ` (${left} essai${left > 1 ? 's' : ''} avant verrouillage)`;
+      }
+
       showError(message);
       setLoading(false);
       isSubmitting = false;
+      updateLockUi();
     }
   });
 
@@ -649,7 +791,19 @@
     }
   });
 
-  console.log('🔐 ARVEXA Admin — Login direct');
+  // ═══════════════════════════════════════════════════════════════
+  // BANNIÈRE « SESSION EXPIRÉE » (retour de la console par inactivité)
+  // ═══════════════════════════════════════════════════════════════
+  try {
+    if (new URLSearchParams(window.location.search).get('expired') === '1') {
+      showInfo('Session expirée par inactivité — reconnecte-toi.');
+      history.replaceState(null, '', window.location.pathname);
+    }
+  } catch (e) {}
+
+  updateLockUi();
+
+  console.log('🔐 ARVEXA Admin — Portail sécurisé v4.0');
   </script>
 </body>
 </html>
