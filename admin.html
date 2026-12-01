@@ -246,6 +246,99 @@
     .mini-bar { height: 8px; border-radius: 6px; background: var(--border-soft); overflow: hidden; }
     .mini-bar > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-bright)); border-radius: 6px; }
 
+    /* ═══ ✅ v4.1 — HERO FINANCES : copie du tableau de bord Marketplace
+       (balance-card du site : dégradé or, reflet balayant, compteurs) ═══ */
+    .fin-hero {
+      position: relative; overflow: hidden;
+      padding: 26px 26px 22px; border-radius: 24px; margin-bottom: 18px;
+      background: linear-gradient(150deg, rgba(224,184,74,.18), rgba(184,134,11,.08) 40%, rgba(10,10,10,.92));
+      border: 1px solid rgba(224,184,74,.45);
+      box-shadow: 0 14px 40px rgba(184,134,11,.16), inset 0 1px 0 rgba(224,184,74,.25);
+    }
+    html[data-theme="light"] .fin-hero {
+      background: linear-gradient(150deg, rgba(184,134,11,.14), rgba(255,255,255,.94));
+      border: 1px solid rgba(184,134,11,.35);
+      box-shadow: 0 12px 34px rgba(122,90,8,.12);
+    }
+    .fin-sheen {
+      position: absolute; top: 0; bottom: 0; left: -70%; width: 46%;
+      background: linear-gradient(105deg, transparent, rgba(224,184,74,.15), transparent);
+      transform: skewX(-18deg); animation: finSheen 5.5s ease-in-out infinite; pointer-events: none;
+    }
+    @keyframes finSheen { 0%, 55% { left: -70%; } 85%, 100% { left: 130%; } }
+    @media (prefers-reduced-motion: reduce) { .fin-sheen { animation: none; } }
+    .fin-label {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 12px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase;
+      color: var(--accent-bright);
+    }
+    .fin-main {
+      font-family: 'Playfair Display', serif; font-size: 44px; font-weight: 800;
+      color: var(--text-light); margin: 8px 0 4px; line-height: 1.1;
+      text-shadow: 0 3px 18px rgba(224,184,74,.25);
+    }
+    html[data-theme="light"] .fin-main { text-shadow: none; }
+    .fin-main small { font-size: 16px; font-weight: 600; color: var(--text-dim); font-family: 'Inter', sans-serif; }
+    .fin-sub { font-size: 12.5px; color: var(--text-dim); }
+    .fin-counters { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+    .fin-counter {
+      flex: 1; min-width: 130px; padding: 13px 15px; border-radius: 16px;
+      background: rgba(0,0,0,.28); border: 1px solid var(--border-soft);
+      display: flex; align-items: center; gap: 11px;
+    }
+    html[data-theme="light"] .fin-counter { background: rgba(0,0,0,.035); }
+    .fin-counter .fc-ico {
+      width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 13px;
+    }
+    .fin-counter.in .fc-ico { background: rgba(58,182,126,.18); color: #3AB67E; }
+    .fin-counter.out .fc-ico { background: rgba(224,122,95,.18); color: #E07A5F; }
+    .fin-counter.net .fc-ico { background: rgba(224,184,74,.18); color: var(--accent-bright); }
+    .fin-counter .fc-num { font-size: 15.5px; font-weight: 800; color: var(--text-light); }
+    .fin-counter .fc-lbl { font-size: 10.5px; color: var(--text-dim); }
+
+    /* ═══ ✅ v4.1 — SÉLECTEUR DE FORFAIT UNIFORME AU SITE (remplace le
+       <select> natif qui ouvrait la liste du système, pas du tout le style) ═══ */
+    .picker-field {
+      display: flex; align-items: center; gap: 11px; width: 100%;
+      padding: 12px 14px; border-radius: 12px; cursor: pointer; text-align: left;
+      background: rgba(255,255,255,.04); border: 1px solid var(--border-soft);
+      color: var(--text-light); font-size: 13px; font-family: inherit;
+      transition: border-color .15s ease, background .15s ease;
+    }
+    .picker-field:hover, .picker-field:focus-visible { border-color: rgba(184,134,11,.45); background: rgba(184,134,11,.05); }
+    html[data-theme="light"] .picker-field { background: rgba(0,0,0,.025); }
+    .picker-field .pf-ico {
+      width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 14px;
+      background: linear-gradient(135deg, var(--accent-bright), var(--accent)); color: #0A0A0A;
+    }
+    .picker-field .pf-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .picker-field .pf-body b { font-size: 13px; font-weight: 700; }
+    .picker-field .pf-body span { font-size: 11px; color: var(--text-dim); }
+    .picker-field .pf-chev { color: var(--text-dim); flex-shrink: 0; }
+    .pack-list { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; }
+    .pack-option {
+      display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+      padding: 13px 14px; border-radius: 14px; cursor: pointer;
+      background: rgba(255,255,255,.03); border: 1px solid var(--border-soft);
+      color: var(--text-light); font-family: inherit; font-size: 13px;
+      transition: border-color .15s ease, background .15s ease, transform .15s ease;
+    }
+    .pack-option:hover, .pack-option:focus-visible { border-color: rgba(224,184,74,.55); background: rgba(224,184,74,.07); transform: translateY(-1px); }
+    .pack-option.sel { border-color: rgba(224,184,74,.75); background: rgba(224,184,74,.12); }
+    .pack-option .po-ico {
+      width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 16px;
+      background: linear-gradient(135deg, var(--accent-bright), var(--accent)); color: #0A0A0A;
+    }
+    .pack-option .po-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .pack-option .po-body b { font-size: 13.5px; }
+    .pack-option .po-body span { font-size: 11.5px; color: var(--text-dim); }
+    .pack-option .po-price { flex-shrink: 0; text-align: right; }
+    .pack-option .po-price b { font-size: 14px; color: var(--accent-bright); display: block; }
+    .pack-option .po-price span { font-size: 10.5px; color: var(--text-dim); }
+
     .kv { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; font-size: 12.5px; }
     .kv dt { color: var(--text-muted); }
     .kv dd { text-align: right; }
@@ -516,6 +609,9 @@ const state = {
   userFilters: { q: '', role: 'all', premium: 'all' },
   subFilter: 'pending',
   codeFilter: 'all',
+  /* ✅ v4.1 — sélection courante du sélecteur de forfait uniforme */
+  mkPackSel: 'resume-1',
+  cdPackSel: 'resume-1',
   charts: {},
   pendingCount: 0, packPendingCount: 0, ambPendingCount: 0
 };
@@ -535,6 +631,13 @@ const PACKS = [
   { id: 'flash-12',  title: 'Flash Cards · 12 requêtes', credits: 12, price: 1000, page: 'flash' }
 ];
 const PRICES = { monthly: 3000, annual: 18000 };
+
+/* ✅ v4.1 — libellés/icônes des réserves (sélecteur uniforme au site) */
+const PACK_PAGE_META = {
+  resume: { ico: 'fa-file-lines',   label: 'Résumés' },
+  exam:   { ico: 'fa-stopwatch',    label: 'Examens' },
+  flash:  { ico: 'fa-layer-group',  label: 'Flash Cards' }
+};
 
 // ── HELPERS ──
 const $ = (id) => document.getElementById(id);
@@ -797,55 +900,55 @@ onAuthStateChanged(auth, async (user) => {
   registerAdminFcmToken();
 });
 // ════════════════════════════════════════════════════════════════
-// VUE 1 — CONTRÔLE FINANCIER (page d'accueil de la console)
-// L'argent d'abord : encaissements, valeur des abonnements, demandes
-// à traiter (abonnements + packs), santé du suivi.
+// VUE 1 — CONTRÔLE : BASE DE SURVEILLANCE (✅ v4.1 — allégée)
+// Demande du propriétaire : « on va l'alléger en enlevant des données
+// totalement pas du tout nécessaire — une base de surveillance : activer
+// les abonnements, recharger les requêtes, envoyer des notifications,
+// voir le temps total, tout ce qui est hier, actuellement ». L'argent
+// détaillé (courbes, transactions) vit UNIQUEMENT dans Finances.
 // ════════════════════════════════════════════════════════════════
 async function loadControle() {
   const el = $('view-controle');
-  el.innerHTML = '<div class="skeleton"><i class="fas fa-spinner spin"></i> Chargement du contrôle financier…</div>';
-  const [uRes, pRes, cRes, logsRes] = await Promise.all([
+  el.innerHTML = '<div class="skeleton"><i class="fas fa-spinner spin"></i> Chargement de la base de surveillance…</div>';
+  const [uRes, pRes, logsRes] = await Promise.all([
     callApi('getUsers', { pageSize: 500 }),
     callApi('getPurchases', { limit: 300 }),
-    callApi('getRechargeCodes', {}).catch(() => null),
     callApi('getLogs', { limit: 10 }).catch(() => null)
   ]);
   state.users = uRes.users || [];
   state.purchases = pRes.purchases || [];
-  if (cRes) { state.codes = cRes.codes || []; state.codeStats = cRes.stats || null; state.packCatalog = cRes.catalog || {}; }
 
   const users = state.users;
-  const prem = users.filter(isPremiumActive);
-  const monthly = prem.filter((u) => u.subscriptionPlan === 'monthly').length;
-  const annual = prem.filter((u) => u.subscriptionPlan === 'annual').length;
-  const mrr = monthly * PRICES.monthly + annual * PRICES.annual;
   const now = new Date();
-  const encaisseTotal = state.purchases.reduce((a, p) => a + (Number(p.amount) || 0), 0);
-  const encaisseMois = state.purchases.filter((p) => { const d = toDate(p.createdAt); return d && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); })
-    .reduce((a, p) => a + (Number(p.amount) || 0), 0);
-  const packsVendus = state.purchases.filter((p) => p.kind === 'credits');
-  const packsValeur = packsVendus.reduce((a, p) => a + (Number(p.amount) || 0), 0);
-  const cs = state.codeStats || {};
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfYesterday = startOfToday - 86400000;
+  const startOfWeek = startOfToday - 7 * 86400000;
+  const sumSince = (t) => state.purchases.filter((p) => { const d = toDate(p.createdAt); return d && d.getTime() >= t; }).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+  const caToday = sumSince(startOfToday);
+  const caYesterday = state.purchases.filter((p) => { const d = toDate(p.createdAt); return d && d.getTime() >= startOfYesterday && d.getTime() < startOfToday; }).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+  const caWeek = sumSince(startOfWeek);
+  const totalStudySeconds = users.reduce((a, u) => a + (Number(u.totalStudyTime) || 0), 0);
+  const studyH = Math.floor(totalStudySeconds / 3600);
+  const studyMin = Math.round((totalStudySeconds % 3600) / 60);
 
+  const prem = users.filter(isPremiumActive);
   const pendingSubs = users.filter(isPendingUser);
   const pendingPacks = users.filter(hasPackPending);
   state.pendingCount = pendingSubs.length;
   state.packPendingCount = pendingPacks.length;
   refreshBadges();
 
-  const healthHtml = '';
   el.innerHTML = `
-    <p class="view-sub">Vue d'ensemble de l'argent entrant et des demandes à traiter — tout se règle par WhatsApp.</p>
+    <p class="view-sub">Base de surveillance — l'essentiel en un coup d'œil : l'argent du jour, les demandes à traiter, le temps total. Tout se règle par WhatsApp.</p>
     <div class="kpis">
-      <div class="kpi gold"><div class="k-num">${fmtF(encaisseTotal)}</div><div class="k-lbl"><i class="fas fa-sack-dollar"></i> Encaissé (tout historique)</div></div>
-      <div class="kpi green"><div class="k-num">${fmtF(encaisseMois)}</div><div class="k-lbl"><i class="fas fa-calendar"></i> Encaissé ce mois-ci</div></div>
-      <div class="kpi"><div class="k-num">${fmtF(mrr)}</div><div class="k-lbl"><i class="fas fa-rotate"></i> Valeur abonnements actifs</div></div>
-      <div class="kpi blue"><div class="k-num">${fmtF(packsValeur)}</div><div class="k-lbl"><i class="fas fa-bolt"></i> Packs de requêtes vendus (${packsVendus.length})</div></div>
+      <div class="kpi gold"><div class="k-num">${fmtF(caToday)}</div><div class="k-lbl"><i class="fas fa-sack-dollar"></i> Chiffre d'affaires aujourd'hui</div></div>
+      <div class="kpi"><div class="k-num">${fmtF(caYesterday)}</div><div class="k-lbl"><i class="fas fa-calendar-day"></i> Hier</div></div>
+      <div class="kpi green"><div class="k-num">${fmtF(caWeek)}</div><div class="k-lbl"><i class="fas fa-chart-line"></i> 7 derniers jours</div></div>
       <div class="kpi ${pendingSubs.length ? 'red' : ''}"><div class="k-num">${pendingSubs.length}</div><div class="k-lbl"><i class="fas fa-hourglass-half"></i> Demandes abonnement</div></div>
-      <div class="kpi ${pendingPacks.length ? 'red' : ''}"><div class="k-num">${pendingPacks.length}</div><div class="k-lbl"><i class="fas fa-cart-shopping"></i> Demandes de packs</div></div>
-      <div class="kpi"><div class="k-num">${fmtNum(cs.unused || 0)}</div><div class="k-lbl"><i class="fas fa-ticket"></i> Codes en circulation (valeur ${fmtF(cs.valueUnused || 0)})</div></div>
-      <div class="kpi gold"><div class="k-num">${prem.length}</div><div class="k-lbl"><i class="fas fa-crown"></i> Premium actifs</div></div>
+      <div class="kpi ${pendingPacks.length ? 'red' : ''}"><div class="k-num">${pendingPacks.length}</div><div class="k-lbl"><i class="fas fa-cart-shopping"></i> Demandes de requêtes</div></div>
+      <div class="kpi"><div class="k-num">${prem.length}</div><div class="k-lbl"><i class="fas fa-crown"></i> Premium actifs</div></div>
       <div class="kpi"><div class="k-num">${fmtNum(users.length)}</div><div class="k-lbl"><i class="fas fa-users"></i> Élèves inscrits</div></div>
+      <div class="kpi blue"><div class="k-num">${studyH} h ${String(studyMin).padStart(2, '0')}</div><div class="k-lbl"><i class="fas fa-clock"></i> Temps d'étude total (tous élèves)</div></div>
     </div>
 
     <div class="grid-2">
@@ -866,7 +969,7 @@ async function loadControle() {
         </div>
       </div>
       <div class="card">
-        <div class="card-head"><div class="card-title"><i class="fas fa-cart-shopping"></i> Demandes de packs <span class="card-sub">(${pendingPacks.length})</span></div>
+        <div class="card-head"><div class="card-title"><i class="fas fa-cart-shopping"></i> Demandes de requêtes <span class="card-sub">(${pendingPacks.length})</span></div>
           <button class="btn btn-sm btn-ghost" data-goto="marketplace">Tout voir</button></div>
         <div id="ctrlPendingPacks">${
           pendingPacks.length === 0 ? '<div class="empty"><i class="fas fa-inbox"></i>Aucune demande de pack en attente.</div>'
@@ -886,13 +989,6 @@ async function loadControle() {
       </div>
     </div>
 
-    <div class="grid-2">
-      <div class="card"><div class="card-head"><div class="card-title"><i class="fas fa-chart-pie"></i> Encaissements par moyen</div></div>
-        <div class="chart-box"><canvas id="ctrlChartMethod"></canvas></div></div>
-      <div class="card"><div class="card-head"><div class="card-title"><i class="fas fa-chart-bar"></i> Encaissements par mois</div></div>
-        <div class="chart-box"><canvas id="ctrlChartMonths"></canvas></div></div>
-    </div>
-
     <div class="card">
       <div class="card-head"><div class="card-title"><i class="fas fa-clipboard-list"></i> Dernières actions</div>
         <button class="btn btn-sm btn-ghost" data-goto="logs">Journal</button></div>
@@ -907,7 +1003,6 @@ async function loadControle() {
   el.querySelectorAll('[data-reject]').forEach((b) => b.addEventListener('click', () => rejectSub(b.dataset.reject)));
   el.querySelectorAll('[data-pack-ok]').forEach((b) => b.addEventListener('click', () => approvePackRequest(b.dataset.packOk)));
   el.querySelectorAll('[data-pack-no]').forEach((b) => b.addEventListener('click', () => rejectPackRequest(b.dataset.packNo)));
-  renderCharts();
 }
 
 async function approveSub(uid) {
@@ -1009,8 +1104,20 @@ async function loadMarketplace() {
   state.packPendingCount = pendingPacks.length;
   refreshBadges();
   const cs = state.codeStats || {};
-  const packOptions = (sel) => PACKS.map((p) =>
-    `<option value="${p.id}" ${sel === p.id ? 'selected' : ''}>${esc(p.title)} — ${fmtNum(p.price)} F (+${p.credits})</option>`).join('');
+  /* ✅ v4.1 — SÉLECTEUR UNIFORME AU SITE : le <select> natif ouvrait la
+     liste du système Android (pas du tout le design) → remplacé par un
+     bouton-champ du site qui ouvre une MODALE du site avec les forfaits
+     en cartes (icône, libellé, prix, réserve cible). */
+  const packPickerField = (id, selId) => {
+    const p = PACKS.find((x) => x.id === selId) || PACKS[0];
+    const meta = PACK_PAGE_META[p.page] || {};
+    return `
+      <button type="button" class="picker-field" id="${id}" aria-haspopup="dialog">
+        <span class="pf-ico"><i class="fas ${meta.ico || 'fa-bolt'}"></i></span>
+        <span class="pf-body"><b>${esc(p.title)}</b><span>${fmtNum(p.price)} FCFA · +${p.credits} requête${p.credits > 1 ? 's' : ''} — ${esc(meta.label || 'requêtes')}</span></span>
+        <i class="fas fa-chevron-down pf-chev"></i>
+      </button>`;
+  };
 
   el.innerHTML = `
     <p class="view-sub">Tout se règle sur WhatsApp : l'élève demande et paie → tu actives ici ou tu lui donnes un code de rechargement.</p>
@@ -1051,8 +1158,8 @@ async function loadMarketplace() {
           <span class="card-sub">type de requête + email de l'élève</span></div>
         <div class="frm">
           <div class="fld">
-            <label for="mkPack">Type de requête *</label>
-            <select id="mkPack">${packOptions()}</select>
+            <label>Type de requête *</label>
+            ${packPickerField('mkPackField', state.mkPackSel)}
           </div>
           <div class="fld">
             <label for="mkEmail">Email de l'élève *</label>
@@ -1069,8 +1176,8 @@ async function loadMarketplace() {
         <div class="frm">
           <div class="frm-row">
             <div class="fld">
-              <label for="cdPack">Type de requête *</label>
-              <select id="cdPack">${packOptions()}</select>
+              <label>Type de requête *</label>
+              ${packPickerField('cdPackField', state.cdPackSel)}
             </div>
             <div class="fld">
               <label for="cdCount">Nombre de codes *</label>
@@ -1112,8 +1219,45 @@ async function loadMarketplace() {
     </div>`;
 
   $('cdFilter').addEventListener('change', (e) => { state.codeFilter = e.target.value; loadMarketplace(); });
+
+  /* ✅ v4.1 — MODALE DU SÉLECTEUR DE FORFAIT : mêmes variables, mêmes
+     surfaces, mêmes boutons que le reste de la console (aucun widget
+     système). Chaque forfait = carte : icône, titre, réserve, prix. */
+  const openPackPicker = (currentId, onPick) => {
+    openModal(`
+      <div class="modal-head"><div class="modal-title">Choisir le forfait</div>
+        <button class="modal-close" data-close-modal><i class="fas fa-times"></i></button></div>
+      <p style="font-size:12.5px;color:var(--text-dim);margin-bottom:4px">Toutes les types de requêtes qui existent actuellement.</p>
+      <div class="pack-list">
+        ${PACKS.map((p) => {
+          const meta = PACK_PAGE_META[p.page] || {};
+          return `
+          <button type="button" class="pack-option ${p.id === currentId ? 'sel' : ''}" data-pack-pick="${p.id}">
+            <span class="po-ico"><i class="fas ${meta.ico || 'fa-bolt'}"></i></span>
+            <span class="po-body"><b>${esc(p.title)}</b><span>${esc(meta.label || 'requêtes')} · +${p.credits} requête${p.credits > 1 ? 's' : ''} · valable 30 j</span></span>
+            <span class="po-price"><b>${fmtNum(p.price)} F</b><span>${p.id === currentId ? 'sélectionné' : 'choisir'}</span></span>
+          </button>`;
+        }).join('')}
+      </div>`);
+    $('modalRoot').querySelectorAll('[data-pack-pick]').forEach((b) => b.addEventListener('click', () => {
+      closeModal();
+      onPick(b.dataset.packPick);
+    }));
+  };
+  const paintPackField = (id, selId) => {
+    const field = $(id);
+    if (!field) return;
+    const p = PACKS.find((x) => x.id === selId) || PACKS[0];
+    const meta = PACK_PAGE_META[p.page] || {};
+    field.querySelector('.pf-ico i').className = 'fas ' + (meta.ico || 'fa-bolt');
+    field.querySelector('.pf-body b').textContent = p.title;
+    field.querySelector('.pf-body span').textContent = `${fmtNum(p.price)} FCFA · +${p.credits} requête${p.credits > 1 ? 's' : ''} — ${meta.label || 'requêtes'}`;
+  };
+  $('mkPackField').addEventListener('click', () => openPackPicker(state.mkPackSel, (id) => { state.mkPackSel = id; paintPackField('mkPackField', id); }));
+  $('cdPackField').addEventListener('click', () => openPackPicker(state.cdPackSel, (id) => { state.cdPackSel = id; paintPackField('cdPackField', id); }));
+
   $('mkActivate').addEventListener('click', async () => {
-    const packId = $('mkPack').value;
+    const packId = state.mkPackSel;
     const email = $('mkEmail').value.trim().toLowerCase();
     const btn = $('mkActivate');
     if (!email || !email.includes('@')) return toast('Entre l\'email de l\'élève', 'error');
@@ -1129,7 +1273,7 @@ async function loadMarketplace() {
     finally { btn.disabled = false; btn.innerHTML = '<i class="fas fa-bolt"></i> Activer maintenant'; }
   });
   $('cdGen').addEventListener('click', async () => {
-    const packId = $('cdPack').value;
+    const packId = state.cdPackSel;
     const count = Number($('cdCount').value);
     const btn = $('cdGen');
     const pack = PACKS.find((p) => p.id === packId);
@@ -1338,16 +1482,21 @@ function renderUsers() {
     </div>
     ${list.length === 0 ? '<div class="card"><div class="empty"><i class="fas fa-user-slash"></i>Aucun élève ne correspond à ces filtres.</div></div>' : `
     <div class="tbl-wrap"><table class="tbl">
-      <thead><tr><th>Élève</th><th>Niveau</th><th>Statut</th><th>Abonnement</th><th>Inscrit</th><th>Actions</th></tr></thead>
+      <thead><tr><th>Élève</th><th>Niveau</th><th>Statut</th><th>Abonnement</th><th>Temps d'étude</th><th>Inscrit</th><th>Actions</th></tr></thead>
       <tbody>${list.slice(0, 200).map((u) => {
         const prem = isPremiumActive(u);
         const blocked = u.accountStatus === 'blocked';
+        /* ✅ v4.1 — TEMPS D'ÉTUDE (surveillance) : totalStudyTime est en
+           secondes côté site — affiché en heures + minutes lisibles. */
+        const secs = Math.max(0, Number(u.totalStudyTime) || 0);
+        const tStr = secs >= 60 ? `${Math.floor(secs / 3600)} h ${String(Math.round((secs % 3600) / 60)).padStart(2, '0')}` : (secs > 0 ? '< 1 min' : '—');
         return `<tr>
           <td><div class="u-name">${esc(fullName(u))} ${u.role === 'admin' ? '<span class="badge b-blue">admin</span>' : ''}</div>
               <div class="u-mail">${esc(u.email)}${u.whatsapp ? ' · ' + esc(u.whatsapp) : ''}</div></td>
           <td>${esc(u.classId || '—')}</td>
           <td>${blocked ? '<span class="badge b-red">bloqué</span>' : '<span class="badge b-green">actif</span>'}</td>
           <td>${prem ? '<span class="badge b-gold"><i class="fas fa-crown"></i> ' + esc(planLabel(uPlan(u))) + '</span><div class="u-mail">jusqu\'au ' + fmtDate(u.subscriptionEndDate) + '</div>' : isPendingUser(u) ? '<span class="badge b-red">demande en attente</span>' : '<span class="badge b-gray">gratuit</span>'}</td>
+          <td class="mono-price">${tStr}</td>
           <td>${fmtDate(u.createdAt)}</td>
           <td class="actions">
             <button class="btn btn-sm btn-ghost" data-detail="${u.uid}" title="Fiche élève"><i class="fas fa-eye"></i></button>
@@ -1411,65 +1560,79 @@ async function blockUser(uid) {
 }
 
 // ════════════════════════════════════════════════════════════════
-// VUE 6 (menu) — FINANCES : transactions, expirations, charts
-// ════════════════════════════════════════════════════════════════
+// VUE 6 (menu) — FINANCES : CHIFFRE D'AFFAIRES (✅ v4.1 — refondue)
+// Demande du propriétaire : « dans la page finance on parle du chiffre
+// d'affaires TOTALEMENT — ce qui rentre, ce qui sort uniquement. Reprends
+// identiquement le tableau de bord de la page marketplace, tu l'ajoutes
+// dans la page finance mais tu changes les éléments à l'intérieur en
+// mettant le chiffre d'affaires et une voir trois courbes qui montrent
+// l'évolution du montant en fonction du temps ».
+// Hero = la balance-card de la Marketplace (dégradé or, reflet balayant,
+// compteurs) : Entrées / Sorties (commissions ambassadeurs) / Net.
+// 3 courbes : CA quotidien (14 j), CA mensuel (8 mois), Abonnements vs
+// Packs (8 mois). Tout provient de `purchases` (abonnements validés ici,
+// packs activés ici, codes rechargés par les élèves — archivage v4.1).
 async function loadFinance() {
   const el = $('view-finance');
-  el.innerHTML = '<div class="skeleton"><i class="fas fa-spinner spin"></i> Calcul des finances…</div>';
-  const [uRes, pRes] = await Promise.all([
-    callApi('getUsers', { pageSize: 500 }),
-    callApi('getPurchases', { limit: 300 })
+  el.innerHTML = '<div class="skeleton"><i class="fas fa-spinner spin"></i> Calcul du chiffre d\'affaires…</div>';
+  const [pRes, ambRes] = await Promise.all([
+    callApi('getPurchases', { limit: 300 }),
+    callApi('getAmbassadorApplications').catch(() => null)
   ]);
-  state.users = uRes.users || [];
   state.purchases = pRes.purchases || [];
-  const prem = state.users.filter(isPremiumActive);
-  const monthly = prem.filter((u) => u.subscriptionPlan === 'monthly').length;
-  const annual = prem.filter((u) => u.subscriptionPlan === 'annual').length;
-  const mrr = monthly * PRICES.monthly + annual * PRICES.annual;
-  const manualTotal = state.purchases.reduce((a, p) => a + (p.amount || 0), 0);
-  const expSoon = prem.filter((u) => { const e = toDate(u.subscriptionEndDate); return e && e.getTime() - Date.now() < 7 * 86400000; });
-  const pending = state.users.filter((u) => isPendingUser(u));
-  const pendingValue = pending.reduce((a, u) => a + (Number(uPrice(u)) || (uPlan(u) === 'annual' ? PRICES.annual : PRICES.monthly)), 0);
+  if (ambRes) state.ambassadors = ambRes.ambassadors || [];
+  const ps = state.purchases;
   const now = new Date();
-  const monthTotal = state.purchases.filter((p) => { const d = toDate(p.createdAt); return d && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); })
-    .reduce((a, p) => a + (p.amount || 0), 0);
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfYesterday = startOfToday - 86400000;
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const inSince = (t) => ps.filter((p) => { const d = toDate(p.createdAt); return d && d.getTime() >= t; }).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+
+  const caTotal = ps.reduce((a, p) => a + (Number(p.amount) || 0), 0);
+  const caToday = inSince(startOfToday);
+  const caYesterday = ps.filter((p) => { const d = toDate(p.createdAt); return d && d.getTime() >= startOfYesterday && d.getTime() < startOfToday; }).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+  const caMonth = inSince(startOfMonth);
+  /* ✅ SORTIES = l'argent qui sort de la caisse : commissions ambassadeurs
+     (gains crédités aux ambassadeurs — retraits WhatsApp). */
+  const sorties = (state.ambassadors || []).reduce((a, x) => a + (Number(x.earnings) || 0), 0);
+  const net = caTotal - sorties;
+
   el.innerHTML = `
-    <p class="view-sub">Chaque activation (demande WhatsApp, pack ou abonnement) s'archive ici automatiquement — zéro saisie manuelle.</p>
-    <div class="kpis">
-      <div class="kpi green"><div class="k-num">${fmtF(mrr)}</div><div class="k-lbl"><i class="fas fa-rotate"></i> Valeur abonnements actifs / période</div></div>
-      <div class="kpi"><div class="k-num">${monthly}</div><div class="k-lbl"><i class="fas fa-calendar"></i> Mensuels × ${fmtNum(PRICES.monthly)} F</div></div>
-      <div class="kpi"><div class="k-num">${annual}</div><div class="k-lbl"><i class="fas fa-calendar-days"></i> Annuels × ${fmtNum(PRICES.annual)} F</div></div>
-      <div class="kpi gold"><div class="k-num">${fmtF(manualTotal)}</div><div class="k-lbl"><i class="fas fa-cash-register"></i> Encaissements (historique)</div></div>
-      <div class="kpi blue"><div class="k-num">${fmtF(monthTotal)}</div><div class="k-lbl"><i class="fas fa-calendar"></i> Ce mois-ci</div></div>
-      <div class="kpi ${pending.length ? 'red' : ''}"><div class="k-num">${fmtF(pendingValue)}</div><div class="k-lbl"><i class="fas fa-hourglass-half"></i> En attente de validation (${pending.length})</div></div>
-      <div class="kpi ${expSoon.length ? 'red' : ''}"><div class="k-num">${expSoon.length}</div><div class="k-lbl"><i class="fas fa-hourglass-end"></i> Premium expirent < 7 jours</div></div>
+    <p class="view-sub">Le chiffre d'affaires uniquement — ce qui rentre, ce qui sort. Chaque vente (abonnement WhatsApp, pack activé, code rechargé) s'y archive automatiquement.</p>
+
+    <div class="fin-hero">
+      <span class="fin-sheen" aria-hidden="true"></span>
+      <div class="fin-label"><i class="fas fa-sack-dollar"></i> Chiffre d'affaires</div>
+      <div class="fin-main">${fmtF(caTotal)} <small>FCFA</small></div>
+      <div class="fin-sub">Aujourd'hui : ${fmtF(caToday)} · Hier : ${fmtF(caYesterday)} · Ce mois-ci : ${fmtF(caMonth)}</div>
+      <div class="fin-counters">
+        <div class="fin-counter in"><div class="fc-ico"><i class="fas fa-arrow-down"></i></div><div class="fc-num">${fmtF(caTotal)}</div><div class="fc-lbl">Entrées</div></div>
+        <div class="fin-counter out"><div class="fc-ico"><i class="fas fa-arrow-up"></i></div><div class="fc-num">${fmtF(sorties)}</div><div class="fc-lbl">Sorties (commissions ambassadeurs)</div></div>
+        <div class="fin-counter net"><div class="fc-ico"><i class="fas fa-equals"></i></div><div class="fc-num">${fmtF(net)}</div><div class="fc-lbl">Net</div></div>
+      </div>
     </div>
-    ${expSoon.length ? `
-    <div class="card">
-      <div class="card-head"><div class="card-title"><i class="fas fa-hourglass-end"></i> Premium à relancer cette semaine</div></div>
-      ${expSoon.map((u) => `
-        <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border-soft);font-size:12.5px">
-          <div style="flex:1"><strong>${esc(fullName(u))}</strong>
-            <div class="u-mail">${esc(u.email)} · ${esc(planLabel(u.subscriptionPlan))} · fin ${fmtDate(u.subscriptionEndDate)}</div></div>
-          ${uWhatsapp(u) ? `<a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="${esc(waLink(uWhatsapp(u), 'Bonjour ! Ton abonnement ARVEXA expire bientôt — veux-tu le renouveler ?'))}"><i class="fab fa-whatsapp"></i></a>` : ''}
-        </div>`).join('')}
-    </div>` : ''}
+
     <div class="grid-2">
-      <div class="card"><div class="card-head"><div class="card-title"><i class="fas fa-chart-pie"></i> Encaissements par moyen</div></div>
-        <div class="chart-box"><canvas id="financeChart"></canvas></div></div>
-      <div class="card"><div class="card-head"><div class="card-title"><i class="fas fa-chart-bar"></i> Encaissements par mois</div></div>
-        <div class="chart-box"><canvas id="financeMonthlyChart"></canvas></div></div>
+      <div class="card"><div class="card-head"><div class="card-title"><i class="fas fa-chart-line"></i> Chiffre d'affaires par jour <span class="card-sub">14 derniers jours</span></div></div>
+        <div class="chart-box"><canvas id="finDaily"></canvas></div></div>
+      <div class="card"><div class="card-head"><div class="card-title"><i class="fas fa-chart-line"></i> Évolution mensuelle <span class="card-sub">8 derniers mois</span></div></div>
+        <div class="chart-box"><canvas id="finMonthly"></canvas></div></div>
     </div>
+    <div class="card">
+      <div class="card-head"><div class="card-title"><i class="fas fa-chart-line"></i> Entrées par produit <span class="card-sub">abonnements vs packs de requêtes — 8 mois</span></div></div>
+      <div class="chart-box"><canvas id="finSplit"></canvas></div>
+    </div>
+
     <div class="card">
       <div class="card-head"><div class="card-title"><i class="fas fa-receipt"></i> Dernières transactions</div>
-        <span class="card-sub">${state.purchases.length} transaction${state.purchases.length > 1 ? 's' : ''}</span></div>
-      ${state.purchases.length === 0 ? '<div class="empty">Aucune transaction pour l\'instant — chaque demande validée s\'archive ici automatiquement.</div>'
-      : state.purchases.slice(0, 20).map((p) => `
+        <span class="card-sub">${ps.length} transaction${ps.length > 1 ? 's' : ''}</span></div>
+      ${ps.length === 0 ? '<div class="empty">Aucune transaction pour l\'instant — chaque vente validée s\'archive ici automatiquement.</div>'
+      : ps.slice(0, 20).map((p) => `
         <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border-soft);font-size:12.5px">
           <span>${METHOD_EMOJI[p.method] || '💳'}</span>
           <div style="flex:1"><strong>${esc(p.fullName || p.email)}</strong> <span style="color:var(--text-muted)">· ${esc(p.planLabel || (p.title || p.kind === 'credits' ? 'Pack de requêtes' : planLabel(p.plan)))}</span>
             <div class="u-mail">${fmtDT(p.createdAt)}${p.reference ? ' · réf ' + esc(p.reference) : ''}${p.note ? ' · ' + esc(p.note) : ''}</div></div>
-          <span class="mono-price">${fmtF(p.amount)}</span>
+          <span class="mono-price">+${fmtF(p.amount)}</span>
         </div>`).join('')}
     </div>`;
   renderCharts();
@@ -1677,31 +1840,71 @@ function renderCharts() {
     return c;
   };
 
-  // Encaissements par moyen
-  const fc = canvasInView('financeChart') || canvasInView('ctrlChartMethod');
-  if (fc) {
-    const byMethod = {};
-    (state.purchases || []).forEach((p) => { byMethod[p.method || 'other'] = (byMethod[p.method || 'other'] || 0) + (p.amount || 0); });
-    state.charts.finance = new Chart(fc, {
-      type: 'doughnut',
-      data: { labels: Object.keys(byMethod).map((m) => METHOD_LABELS[m] || m), datasets: [{ data: Object.values(byMethod), backgroundColor: [gold, blue, green, dim, red], borderWidth: 0 }] },
-      options: { ...baseOpts, cutout: '62%' }
+  /* ═══ ✅ v4.1 — LES 3 COURBES DU CHIFFRE D'AFFAIRES (page Finances) ═══
+     1. CA quotidien — 14 derniers jours
+     2. CA mensuel — 8 derniers mois
+     3. Abonnements vs Packs de requêtes — 8 mois
+     Toutes dérivées de state.purchases (la vérité encaissée). */
+  const byDay = {}, byMonth = {}, monthSplit = {};
+  (state.purchases || []).forEach((p) => {
+    const d = toDate(p.createdAt); if (!d) return;
+    const dk = d.toISOString().slice(0, 10);
+    byDay[dk] = (byDay[dk] || 0) + (Number(p.amount) || 0);
+    const mk = dk.slice(0, 7);
+    byMonth[mk] = (byMonth[mk] || 0) + (Number(p.amount) || 0);
+    if (p.kind === 'credits') monthSplit[mk] = monthSplit[mk] || { packs: 0, subs: 0 };
+    else monthSplit[mk] = monthSplit[mk] || { packs: 0, subs: 0 };
+    if (p.kind === 'credits') monthSplit[mk].packs += Number(p.amount) || 0;
+    else monthSplit[mk].subs += Number(p.amount) || 0;
+  });
+
+  // Courbe 1 : CA quotidien (14 j, trous remplis à 0 pour une vraie courbe)
+  const fd = canvasInView('finDaily');
+  if (fd) {
+    const days = [];
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      days.push(d.toISOString().slice(0, 10));
+    }
+    state.charts.finDaily = new Chart(fd, {
+      type: 'line',
+      data: {
+        labels: days.map((k) => new Date(k + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })),
+        datasets: [{ label: 'CA (FCFA)', data: days.map((k) => byDay[k] || 0), borderColor: gold, backgroundColor: 'rgba(224,184,74,.14)', fill: true, tension: .35, borderWidth: 2, pointRadius: 2.5, pointBackgroundColor: gold }]
+      },
+      options: { ...baseOpts, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { color: t.grid } } } }
     });
   }
-  // Encaissements par mois
-  const fm = canvasInView('financeMonthlyChart') || canvasInView('ctrlChartMonths');
+
+  // Courbe 2 : CA mensuel (8 mois)
+  const fm = canvasInView('finMonthly');
   if (fm) {
-    const months = {};
-    (state.purchases || []).forEach((p) => {
-      const d = toDate(p.createdAt); if (!d) return;
-      const k = d.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
-      months[k] = (months[k] || 0) + (p.amount || 0);
-    });
-    const entries = Object.entries(months).slice(-8);
-    state.charts.financeMonthly = new Chart(fm, {
-      type: 'bar',
-      data: { labels: entries.map(([k]) => k), datasets: [{ data: entries.map(([, v]) => v), backgroundColor: gold, borderRadius: 6, label: 'Encaissé (F)' }] },
+    const months = Object.keys(byMonth).sort().slice(-8);
+    state.charts.finMonthly = new Chart(fm, {
+      type: 'line',
+      data: {
+        labels: months.map((k) => { const [y, m] = k.split('-'); return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' }); }),
+        datasets: [{ label: 'CA (FCFA)', data: months.map((k) => byMonth[k] || 0), borderColor: gold, backgroundColor: 'rgba(224,184,74,.14)', fill: true, tension: .35, borderWidth: 2, pointRadius: 3, pointBackgroundColor: gold }]
+      },
       options: { ...baseOpts, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { color: t.grid } } } }
+    });
+  }
+
+  // Courbe 3 : Abonnements vs Packs (8 mois, deux lignes)
+  const fs = canvasInView('finSplit');
+  if (fs) {
+    const months = Object.keys(monthSplit).sort().slice(-8);
+    const label = (k) => { const [y, m] = k.split('-'); return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' }); };
+    state.charts.finSplit = new Chart(fs, {
+      type: 'line',
+      data: {
+        labels: months.map(label),
+        datasets: [
+          { label: 'Abonnements (mensuel + annuel)', data: months.map((k) => monthSplit[k].subs), borderColor: green, backgroundColor: 'rgba(58,182,126,.12)', fill: true, tension: .35, borderWidth: 2, pointRadius: 2.5, pointBackgroundColor: green },
+          { label: 'Packs de requêtes', data: months.map((k) => monthSplit[k].packs), borderColor: blue, backgroundColor: 'rgba(74,175,224,.10)', fill: true, tension: .35, borderWidth: 2, pointRadius: 2.5, pointBackgroundColor: blue }
+        ]
+      },
+      options: { ...baseOpts, scales: { x: { grid: { display: false } }, y: { grid: { color: t.grid } } } }
     });
   }
 }

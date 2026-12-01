@@ -1400,6 +1400,59 @@ async function getUsers({ page = 0, pageSize = 100, sort = 'recent' }) {
   return { users: users.slice(start, start + pageSize), total: users.length };
 }
 
+/* ═══ ✅ v4.1 — COMMISSION AMBASSADEUR (activations manuelles) ═══
+   La commission ne devait payer QUE sur les paiements SasPay automatiques
+   (api/_activation.mjs côté site). Or tout se règle désormais par
+   WhatsApp : quand le propriétaire valide un abonnement ici (mensuel ou
+   annuel), l'ambassadeur qui a amené l'élève doit toucher SA commission.
+   Modèle de la vidéo : 10 % sur le PREMIER abonnement du filleul,
+   20 % dès les RENOUVELLEMENTS (referrals/{uid}.status = 'converted'). */
+const ADMIN_REFERRAL_FIRST_RATE = 0.10;
+const ADMIN_REFERRAL_RENEWAL_RATE = 0.20;
+
+async function payReferralCommission(db, FieldValue, uid, amount, note) {
+  try {
+    if (!uid || !Number(amount)) return null;
+    const userSnap = await db.collection('users').doc(String(uid)).get();
+    const referredBy = userSnap.exists ? userSnap.data()?.referredBy : null;
+    if (!referredBy || typeof referredBy !== 'string') return null;
+    const ambSnap = await db.collection('ambassadors').where('code', '==', referredBy).limit(1).get();
+    if (ambSnap.empty) return null;
+    const ambDoc = ambSnap.docs[0];
+    const referralRef = db.collection('referrals').doc(String(uid));
+    const referralSnap = await referralRef.get().catch(() => null);
+    const alreadyConverted = !!(referralSnap && referralSnap.exists && referralSnap.data()?.status === 'converted');
+    const rate = alreadyConverted ? ADMIN_REFERRAL_RENEWAL_RATE : ADMIN_REFERRAL_FIRST_RATE;
+    const commission = Math.round(Number(amount) * rate);
+    if (!commission) return null;
+    const batch = db.batch();
+    if (referralSnap && referralSnap.exists) {
+      batch.update(referralRef, {
+        status: 'converted',
+        convertedAt: FieldValue.serverTimestamp(),
+        amountPaid: Number(amount),
+        amountPaidTotal: FieldValue.increment(Number(amount)),
+        commissionEarned: FieldValue.increment(commission),
+        payments: FieldValue.increment(1),
+        commissionRate: rate
+      });
+    }
+    batch.update(ambDoc.ref, {
+      'stats.converted': alreadyConverted ? FieldValue.increment(0) : FieldValue.increment(1),
+      earnings: FieldValue.increment(commission),
+      totalEarned: FieldValue.increment(commission),
+      updatedAt: FieldValue.serverTimestamp()
+    });
+    await batch.commit();
+    console.log('👑 Commission ambassadeur (activation console) :', uid, '→', referredBy,
+      `(${alreadyConverted ? 'renouvellement 20 %' : 'premier 10 %'}) +${commission} F`, note || '');
+    return { code: referredBy, commission, rate, renewal: alreadyConverted };
+  } catch (e) {
+    console.warn('👑 Commission ambassadeur (non bloquant) :', e.message);
+    return null;
+  }
+}
+
 async function approveSubscription({ uid }, adminCtx) {
   const { db, FieldValue } = getAdminServices();
   const userRef = db.collection('users').doc(uid);
@@ -1467,6 +1520,10 @@ async function approveSubscription({ uid }, adminCtx) {
       createdAt: FieldValue.serverTimestamp()
     });
   } catch (e) { /* best-effort — ne bloque jamais l'activation */ }
+
+  /* ✅ v4.1 — commission de l'ambassadeur qui a amené cet élève
+     (10 % premier abonnement / 20 % renouvellements), mensuel COMME annuel. */
+  await payReferralCommission(db, FieldValue, uid, price, 'abonnement activé (console)');
 
   const notifTitle = '🎉 Premium activé !';
   const notifBody = `Ton abonnement ${plan === 'annual' ? 'annuel' : 'mensuel'} a été activé.`;
@@ -2081,6 +2138,9 @@ async function createManualPurchase(body, adminCtx) {
     activatedBy: adminCtx?.email || 'admin',
     createdAt: FieldValue.serverTimestamp()
   });
+
+  /* ✅ v4.1 — commission ambassadeur sur l'achat manuel d'abonnement. */
+  await payReferralCommission(db, FieldValue, uid, cleanAmount, 'achat manuel (console)');
 
   const notifTitle = '🎉 Premium activé !';
   const notifBody = `Ton abonnement ${cleanPlan === 'annual' ? 'annuel' : 'mensuel'} est actif — paiement ${methodLabel} confirmé par l'équipe.`;
