@@ -2451,13 +2451,27 @@ function genRechargeCode() {
 
 /* ── Crédite le pack d'un élève (même maths que api/_credits.js côté
       site : réserve dédiée + validité cumulée à la fin du pack courant,
-      personne ne perd un seul jour de validité). ── */
+      personne ne perd un seul jour de validité). ──
+   ✅ v4.1 — CORRECTION MAJEURE (constat du propriétaire : « je recharge 5
+      requêtes pour les résumés, et résumé + flash cards + examen gagnent
+      tous les 5 ») : la fonction ne lisait que `page` alors que les packs
+      du catalogue portent leur réserve dans `creditPage` → page undefined
+      → le pack tombait dans la RÉSERVE COMMUNE (aiCredits), que les trois
+      compteurs affichent tous. Désormais : `page` OU `creditPage`, et si
+      la réserve cible est inconnue on REFUSE (jamais de rechargement
+      silencieux dans la réserve commune — chacun a pour lui). */
 const PACK_PAGE_FIELD = { resume: 'aiCreditsResume', chat: 'aiCreditsChat', exam: 'aiCreditsExam', flash: 'aiCreditsFlash' };
 
-async function creditPackToUser(db, uid, { credits, validityDays, page }) {
+async function creditPackToUser(db, uid, { credits, validityDays, page, creditPage }) {
   const amount = Math.max(1, Math.floor(Number(credits) || 0));
   const days = Math.max(1, Math.floor(Number(validityDays) || 30));
-  const pageField = page && PACK_PAGE_FIELD[page] ? PACK_PAGE_FIELD[page] : null;
+  const pageKey = ['resume', 'chat', 'exam', 'flash'].includes(String(page || creditPage || ''))
+    ? String(page || creditPage)
+    : null;
+  const pageField = pageKey ? PACK_PAGE_FIELD[pageKey] : null;
+  if (!pageField) {
+    throw { status: 400, message: 'Réserve cible inconnue pour ce pack — activation refusée (les requêtes restent séparées par outil, jamais dans la réserve commune).' };
+  }
   const userRef = db.collection('users').doc(uid);
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(userRef);
@@ -2468,22 +2482,25 @@ async function creditPackToUser(db, uid, { credits, validityDays, page }) {
     const now = Date.now();
     const base = expiryMs > now ? expiryMs : now;
     const newExpiry = new Date(base + days * 24 * 60 * 60 * 1000);
-    if (pageField) {
-      const current = Math.max(0, Number(data?.[pageField] || 0));
-      tx.update(userRef, {
-        [pageField]: current + amount,
-        creditsExpiry: newExpiry,
-        creditsUpdatedAt: new Date()
-      });
-      return { credits: current + amount, pageCredits: current + amount, expiryMs: newExpiry.getTime() };
-    }
-    const current = Math.max(0, Number(data?.aiCredits || 0));
+    /* ✅ v4.1 — un pack a TOUJOURS sa réserve dédiée (le champ de la réserve
+       commune aiCredits n'est plus jamais écrit ici) ; on renvoie aussi le
+       solde réellement DÉPENSABLE (réserve dédiée + réserve commune héritée,
+       comme l'affichent les compteurs du site) pour des notifications vraies. */
+    const current = Math.max(0, Number(data?.[pageField] || 0));
+    const globalCredits = Math.max(0, Number(data?.aiCredits || 0));
     tx.update(userRef, {
-      aiCredits: current + amount,
+      [pageField]: current + amount,
       creditsExpiry: newExpiry,
       creditsUpdatedAt: new Date()
     });
-    return { credits: current + amount, expiryMs: newExpiry.getTime() };
+    return {
+      credits: current + amount,
+      pageCredits: current + amount,
+      globalCredits,
+      spendable: current + amount + globalCredits,
+      creditPage: pageKey,
+      expiryMs: newExpiry.getTime()
+    };
   });
 }
 
@@ -2529,8 +2546,11 @@ async function archivePackPurchase(db, { uid, email, fullName, pack, source, act
 async function notifyPackGranted(db, uid, data, pack, balance) {
   const { FieldValue } = getAdminServices();
   const pageLabel = RECHARGE_PAGE_LABELS[pack.creditPage] || 'requêtes';
+  /* ✅ v4.1 — le solde annoncé = solde DÉPENSABLE de l'outil (réserve dédiée
+     + réserve commune héritée), exactement ce que l'élève voit sur le site. */
+  const spendable = Number(balance.spendable ?? balance.credits ?? 0);
   const notifTitle = '⚡ Requêtes ajoutées !';
-  const notifBody = `+${pack.credits} requête${pack.credits > 1 ? 's' : ''} ${pack.title} — réserve ${pageLabel} : ${balance.credits}. Valable ${pack.validityDays} jours.`;
+  const notifBody = `+${pack.credits} requête${pack.credits > 1 ? 's' : ''} ${pack.title} — réserve ${pageLabel} : ${spendable}. Valable ${pack.validityDays} jours.`;
   try {
     await db.collection('users').doc(String(uid)).collection('notifications').add({
       title: notifTitle,
@@ -2614,7 +2634,10 @@ async function activateUserPack(body, adminCtx) {
     packId,
     title: pack.title,
     credits: pack.credits,
-    balance: balance.credits,
+    creditPage: balance.creditPage || pack.creditPage || null,
+    /* ✅ v4.1 — la console annonce le solde DÉPENSABLE (réserve dédiée +
+       commune), fidèle aux compteurs du site. */
+    balance: Number(balance.spendable ?? balance.credits),
     expiryMs: balance.expiryMs,
     closesRequest
   };
@@ -2669,7 +2692,13 @@ async function createRechargeCodes({ packId, count = 1 }, adminCtx) {
       try {
         await db.collection('recharge_codes').doc(docId).create({
           code: pretty,
-          packId: pack.packId,
+          /* ✅ v4.1 — BUG RÉEL : `pack.packId` n'existe pas dans le catalogue
+             (les entrées portent `creditPage`) → tous les codes étaient nés
+             avec packId: undefined, et un code ancien sans creditPage
+             retombait « réserve commune ». Le VRAI identifiant du pack est
+             désormais stocké : la relecture côté site (recharger-code.mjs)
+             retrouve toujours la réserve cible dans le catalogue. */
+          packId,
           title: pack.title,
           credits: pack.credits,
           creditPage: pack.creditPage,

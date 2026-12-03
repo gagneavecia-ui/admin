@@ -1262,11 +1262,11 @@ async function loadMarketplace() {
     const btn = $('mkActivate');
     if (!email || !email.includes('@')) return toast('Entre l\'email de l\'élève', 'error');
     const pack = PACKS.find((p) => p.id === packId);
-    if (!(await confirmBox('Activer les requêtes', `Ajouter ${pack.credits} requête(s) « ${pack.title} » (${fmtF(pack.price)}) au compte ${email} ?`, 'Activer'))) return;
+    if (!(await confirmBox('Activer les requêtes', `Ajouter ${pack.credits} requête(s) « ${pack.title} » (${fmtF(pack.price)}) au compte ${email} ?\n\nLes requêtes vont UNIQUEMENT dans la réserve ${pack.page === 'resume' ? 'Résumé' : pack.page === 'exam' ? 'Examen' : pack.page === 'flash' ? 'Flash Cards' : pack.page} — les autres outils ne bougent pas.`, 'Activer'))) return;
     btn.disabled = true; btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Activation…';
     try {
       const res = await callApi('activateUserPack', { email, packId });
-      toast(`Requêtes activées pour ${res.email} — solde ${res.balance}`, 'success', 4600);
+      toast(`Réserve ${pack.title.split(' · ')[0]} : +${pack.credits} pour ${res.email} — solde utilisable ${res.balance}`, 'success', 4600);
       $('mkEmail').value = '';
       loadMarketplace();
     } catch (e) { toast(e.message, 'error'); }
